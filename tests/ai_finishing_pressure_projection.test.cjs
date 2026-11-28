@@ -95,6 +95,8 @@ test('near-goal finishing adds pressure only when every candidate goalmouth lane
   const blocker=(y)=>({t:1-team,x:shooter.x+dir*150,y,keeper:false,stun:0,z:0,
    action:'idle',moveVX:0,moveVY:0,dx:0,dy:0});
   const edgeScreens=[blocker(632),blocker(898)];
+  assert.equal(AI.attackingShotLanePressureDistance(shooter,[blocker(765)],goalX,620,910),Infinity,
+   'one central marker leaves viable far-post lanes open');
   const openLane=AI.attackingShotLanePressureDistance(shooter,edgeScreens,goalX,620,910);
   assert.ok(openLane>=145,JSON.stringify({team,openLane}));
   const covered=AI.attackingShotLanePressureDistance(shooter,[...edgeScreens,blocker(765)],goalX,620,910);

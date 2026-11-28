@@ -143,16 +143,21 @@ function attackingShotPressureDistance(shooter,defenders){
    blockers.push({y,progress});
   }
   if(!blockers.length)return Infinity;
-  let bestLaneClearance=0;
+  let bestLaneClearance=0,allLanesCovered=true;
   for(const targetY of candidates){
-   let laneClearance=Infinity;
+   let laneClearance=Infinity,nearBlockers=0;
    for(const blocker of blockers){
     const lineY=shooter.y+(targetY-shooter.y)*blocker.progress;
-    laneClearance=Math.min(laneClearance,Math.abs(blocker.y-lineY));
+    const clearance=Math.abs(blocker.y-lineY);
+    laneClearance=Math.min(laneClearance,clearance);
+    if(clearance<85)nearBlockers++;
    }
+   // One marker 40–85 units off a lane still leaves a usable shot around it.
+   // A lane is truly screened by two nearby defenders or one tight blocker.
+   if(!(nearBlockers>=2||laneClearance<40))allLanesCovered=false;
    bestLaneClearance=Math.max(bestLaneClearance,laneClearance);
   }
-  return bestLaneClearance*1.7;
+  return allLanesCovered?bestLaneClearance*1.7:Infinity;
  }
 
 // Assign the closest available AI player as primary presser. A player already
