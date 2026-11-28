@@ -47,6 +47,27 @@ test('aligned live movement is projected with a per-axis cap while neutral, inva
  }
 });
 
+test('keepers, downed, airborne, sliding and recovery defenders retain current-distance pressure',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,shooter={x:1000,y:500};
+  for(const state of [
+   {keeper:true},
+   {down:true},
+   {z:30,action:'jump'},
+   {action:'slide',actionTimer:.24},
+   {action:'shotDown',actionTimer:.24},
+   {action:'shotGetUp',actionTimer:.24},
+   {action:'hurt',actionTimer:.24},
+   {action:'keeperDive',actionTimer:.24}
+  ]){
+   const candidate={...defender(team,shooter,100,-dir),...state};
+   assert.equal(AI.attackingShotPressureDistance(shooter,[candidate]),150,
+    'locked or goalkeeper state must not receive an outfield turn projection: '+JSON.stringify(state));
+  }
+ }
+});
+
 test('malformed defenders are ignored and empty or invalid pressure inputs fail open',async()=>{
  const AI=await loadAI(),shooter={x:1000,y:500};
  const valid={x:1150,y:500,moveVX:0,moveVY:0,dx:0,dy:0};

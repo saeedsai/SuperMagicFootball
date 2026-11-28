@@ -99,7 +99,9 @@ function attackingShotPressureDistance(shooter,defenders){
   const inputX=Number.isFinite(defender.dx)?defender.dx:0;
   const inputY=Number.isFinite(defender.dy)?defender.dy:0;
   let leadX=0,leadY=0;
-  if(hasMovement&&speed>=75&&Math.hypot(inputX,inputY)>=.15){
+  const lockedState=defender.down===true||(Number.isFinite(defender.z)&&defender.z>=20)||
+   ['slide','jump','shotDown','shotGetUp','hurt','keeperDive','keeperRecover'].includes(defender.action);
+  if(!defender.keeper&&!lockedState&&hasMovement&&speed>=75&&Math.hypot(inputX,inputY)>=.15){
    const lead=supportRunReceiverLead(defender,.12,36);
    leadX=lead.x;leadY=lead.y;
   }
