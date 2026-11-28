@@ -1,0 +1,66 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+
+async function loadAI(){
+ const {loadAssetsFromNode}=await import('../src/assets.js');
+ await loadAssetsFromNode();
+ const {AI}=await import('../src/modules/ai.js');
+ return AI;
+}
+function defender(team,shooter,agility,dx,dy=0,moveVX=0,moveVY=220){
+ const dir=team===0?1:-1;
+ return {t:1-team,x:shooter.x+dir*150,y:shooter.y,moveVX,moveVY,dx,dy,src:{agility}};
+}
+
+test('near-goal shot pressure follows a defender turning into or away from the shooter on both sides',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,shooter={t:team,x:1000,y:500};
+  const highTurnIn=AI.attackingShotPressureDistance(shooter,[defender(team,shooter,100,-dir)]);
+  const lowTurnIn=AI.attackingShotPressureDistance(shooter,[defender(team,shooter,1,-dir)]);
+  const highTurnAway=AI.attackingShotPressureDistance(shooter,[defender(team,shooter,100,dir)]);
+  const neutral=AI.attackingShotPressureDistance(shooter,[defender(team,shooter,100,0)]);
+  assert.ok(highTurnIn<lowTurnIn,JSON.stringify({team,highTurnIn,lowTurnIn}));
+  assert.ok(lowTurnIn<neutral,JSON.stringify({team,lowTurnIn,neutral}));
+  assert.ok(highTurnAway>neutral,JSON.stringify({team,highTurnAway,neutral}));
+  assert.equal(neutral,150,'neutral steering retains the exact current gap');
+ }
+});
+
+test('aligned live movement is projected with a per-axis cap while neutral, invalid, slow and legacy movement stay unchanged',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,shooter={x:1000,y:500};
+  const aligned=defender(team,shooter,100,-dir,0,-dir*1000,0);
+  assert.equal(AI.attackingShotPressureDistance(shooter,[aligned]),114,
+   '120ms lead is capped at 36 units on each axis');
+  for(const candidate of [
+   defender(team,shooter,100,0,0),
+   defender(team,shooter,100,NaN,Infinity),
+   defender(team,shooter,100,-dir,0,0,60),
+   {t:1-team,x:shooter.x+dir*150,y:shooter.y,vx:-dir*220,vy:0,dx:-dir,dy:0,src:{agility:100}}
+  ]){
+   assert.equal(AI.attackingShotPressureDistance(shooter,[candidate]),150,
+    'fallback state must retain the previous current-distance read');
+  }
+ }
+});
+
+test('malformed defenders are ignored and empty or invalid pressure inputs fail open',async()=>{
+ const AI=await loadAI(),shooter={x:1000,y:500};
+ const valid={x:1150,y:500,moveVX:0,moveVY:0,dx:0,dy:0};
+ assert.equal(AI.attackingShotPressureDistance(shooter,[{x:NaN,y:500},valid]),150);
+ assert.equal(AI.attackingShotPressureDistance(shooter,[{x:NaN,y:500}]),Infinity);
+ assert.equal(AI.attackingShotPressureDistance(shooter,[]),Infinity);
+ assert.equal(AI.attackingShotPressureDistance(null,[valid]),Infinity);
+ assert.equal(AI.attackingShotPressureDistance(shooter,null),Infinity);
+});
+
+test('GameEngine feeds the projected pressure gap into the existing finishing priority without changing its candidate radius',()=>{
+ const fs=require('node:fs');
+ const engine=fs.readFileSync('src/modules/engine.js','utf8');
+ assert.match(engine,/const defenders=this\.players\.filter\(q=>q\.t!==t&&!q\.stun&&distance\(p,q\)<230\)/);
+ assert.match(engine,/attackingShotPressureDistance\(p,defenders\)/);
+ assert.match(engine,/SHOTFEEL\.aiFinishingPriority\(goalDistance,nearestDefender,stat\(p,'shootAccuracy'\),ai\.shootRate\)\*tactical\.shoot/);
+});

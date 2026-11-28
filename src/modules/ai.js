@@ -85,6 +85,29 @@ function supportRunReceiverLead(receiver,seconds=.2,cap=65){
  return {x:clampTo(travelX,-limit,limit),y:clampTo(travelY,-limit,limit)};
 }
 
+
+// Estimate the nearest defender's shot-pressure gap at the next short decision
+// beat. Only a moving defender with meaningful live 2D steering is projected;
+// neutral, invalid, slow and legacy states retain the exact current-distance read.
+function attackingShotPressureDistance(shooter,defenders){
+ if(!shooter||!Number.isFinite(shooter.x)||!Number.isFinite(shooter.y)||!Array.isArray(defenders))return Infinity;
+ let nearest=Infinity;
+ for(const defender of defenders){
+  if(!defender||!Number.isFinite(defender.x)||!Number.isFinite(defender.y))continue;
+  const hasMovement=Number.isFinite(defender.moveVX)&&Number.isFinite(defender.moveVY);
+  const speed=hasMovement?Math.hypot(defender.moveVX,defender.moveVY):0;
+  const inputX=Number.isFinite(defender.dx)?defender.dx:0;
+  const inputY=Number.isFinite(defender.dy)?defender.dy:0;
+  let leadX=0,leadY=0;
+  if(hasMovement&&speed>=75&&Math.hypot(inputX,inputY)>=.15){
+   const lead=supportRunReceiverLead(defender,.12,36);
+   leadX=lead.x;leadY=lead.y;
+  }
+  nearest=Math.min(nearest,Math.hypot(defender.x+leadX-shooter.x,defender.y+leadY-shooter.y));
+ }
+ return nearest;
+}
+
 // Assign the closest available AI player as primary presser. A player already
 // committed to a slide, knockdown or recovery cannot press this frame; skip them
 // before choosing both the primary and cover defender.
@@ -3265,6 +3288,6 @@ function keeperLowCrossClaimTarget(keeper,ball,players,bounds){
  return target;
 }
 
-return {AI_LEVELS,keeperOutletLane,keeperShotReadY,keeperParryReboundTarget,keeperHighCrossClaimTarget,keeperLowCrossClaimTarget,keeperHighCrossPunchDecision,aiTuning,defensiveCounterpressTrapTarget,defensiveCarrierTurnVelocity:carrierTurnAwareVelocity,supportRunReceiverLead,defensivePressers,defensivePassLaneCoveredByPrimary,defensiveThirdManRunnerTarget,defensiveCarrierLeadTarget,defensiveCarrierSupportCoverTarget,defensiveTackleSlide,defensiveFirstTouchSlide,defensiveCutbackCoverTarget,defensiveGiveAndGoCoverTarget,attackingSupportRun,attackingThirdManRun,attackingSupportPass,attackingThroughBall,attackingCutbackPass,attackingGoalmouthPass,attackingGiveAndGoRun,attackingGiveAndGoReturnPass,attackingFirstTouchEscape,attackingFirstTouchOutlet,attackingCarryEscapeTarget,defensivePassReceiverCoverTarget,defensiveUntargetedPassCoverTarget,defensiveLoftedPassCoverTarget,defensiveLoftedPassJumpWindow,defensiveLooseBallPrimaryTarget,defensiveLooseBallCoverTarget,defensiveGroundSpillPrimaryTarget,defensiveGroundSpillCoverTarget,defensiveFirstTouchContestTarget,defensiveFirstTouchOutletCoverTarget,defensiveFirstTouchCarryContainTarget,defensiveMagicTrickReadTarget,defensiveMagicReadCounterpressTarget};})();
+return {AI_LEVELS,attackingShotPressureDistance,keeperOutletLane,keeperShotReadY,keeperParryReboundTarget,keeperHighCrossClaimTarget,keeperLowCrossClaimTarget,keeperHighCrossPunchDecision,aiTuning,defensiveCounterpressTrapTarget,defensiveCarrierTurnVelocity:carrierTurnAwareVelocity,supportRunReceiverLead,defensivePressers,defensivePassLaneCoveredByPrimary,defensiveThirdManRunnerTarget,defensiveCarrierLeadTarget,defensiveCarrierSupportCoverTarget,defensiveTackleSlide,defensiveFirstTouchSlide,defensiveCutbackCoverTarget,defensiveGiveAndGoCoverTarget,attackingSupportRun,attackingThirdManRun,attackingSupportPass,attackingThroughBall,attackingCutbackPass,attackingGoalmouthPass,attackingGiveAndGoRun,attackingGiveAndGoReturnPass,attackingFirstTouchEscape,attackingFirstTouchOutlet,attackingCarryEscapeTarget,defensivePassReceiverCoverTarget,defensiveUntargetedPassCoverTarget,defensiveLoftedPassCoverTarget,defensiveLoftedPassJumpWindow,defensiveLooseBallPrimaryTarget,defensiveLooseBallCoverTarget,defensiveGroundSpillPrimaryTarget,defensiveGroundSpillCoverTarget,defensiveFirstTouchContestTarget,defensiveFirstTouchOutletCoverTarget,defensiveFirstTouchCarryContainTarget,defensiveMagicTrickReadTarget,defensiveMagicReadCounterpressTarget};})();
 
 export {AI};
