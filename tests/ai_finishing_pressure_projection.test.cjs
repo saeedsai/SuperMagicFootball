@@ -83,5 +83,32 @@ test('GameEngine feeds the projected pressure gap into the existing finishing pr
  const engine=fs.readFileSync('src/modules/engine.js','utf8');
  assert.match(engine,/const defenders=this\.players\.filter\(q=>q\.t!==t&&!q\.stun&&distance\(p,q\)<230\)/);
  assert.match(engine,/attackingShotPressureDistance\(p,defenders\)/);
+ assert.match(engine,/attackingShotLanePressureDistance\(p,this\.players,t===0\?F\.x\+F\.w:F\.x,WORLD\.goalTop,WORLD\.goalBottom\)/);
+ assert.match(engine,/const finishingPressure=Math\.min\(nearestDefender,lanePressure\)/);
  assert.match(engine,/SHOTFEEL\.aiFinishingPriority\(goalDistance,nearestDefender,stat\(p,'shootAccuracy'\),ai\.shootRate\)\*tactical\.shoot/);
+});
+
+test('near-goal finishing adds pressure only when every candidate goalmouth lane is screened',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,shooter={t:team,x:1000,y:765},goalX=shooter.x+dir*400;
+  const blocker=(y)=>({t:1-team,x:shooter.x+dir*150,y,keeper:false,stun:0,z:0,
+   action:'idle',moveVX:0,moveVY:0,dx:0,dy:0});
+  const edgeScreens=[blocker(632),blocker(898)];
+  const openLane=AI.attackingShotLanePressureDistance(shooter,edgeScreens,goalX,620,910);
+  assert.ok(openLane>=145,JSON.stringify({team,openLane}));
+  const covered=AI.attackingShotLanePressureDistance(shooter,[...edgeScreens,blocker(765)],goalX,620,910);
+  assert.ok(covered<85,JSON.stringify({team,covered}));
+  assert.ok(covered<openLane,JSON.stringify({team,covered,openLane}));
+  const offLane=AI.attackingShotLanePressureDistance(shooter,
+   [...edgeScreens,{...blocker(620),x:shooter.x+dir*150}],goalX,620,910);
+  assert.ok(offLane>=145,JSON.stringify({team,offLane}));
+  const behind=AI.attackingShotLanePressureDistance(shooter,
+   [{...blocker(765),x:shooter.x-dir*50}],goalX,620,910);
+  assert.equal(behind,Infinity,'players behind the shooter do not screen a goal lane');
+  const keeper=AI.attackingShotLanePressureDistance(shooter,
+   [{...blocker(765),keeper:true}],goalX,620,910);
+  assert.equal(keeper,Infinity,'the keeper remains handled by the existing shot-lane read');
+  assert.equal(AI.attackingShotLanePressureDistance(shooter,[blocker(765)],NaN,620,910),Infinity);
+ }
 });

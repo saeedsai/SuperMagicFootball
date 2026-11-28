@@ -110,6 +110,51 @@ function attackingShotPressureDistance(shooter,defenders){
  return nearest;
 }
 
+ // Evaluate the same seven goalmouth lanes used by shoot(). A single central
+ // defender should not suppress a finish when another lane is genuinely open;
+ // only a screen across every candidate lane adds pressure to the shot decision.
+ // The 85-unit clearance and 12-unit goal margins deliberately match shoot().
+ function attackingShotLanePressureDistance(shooter,players,goalX,goalTop,goalBottom){
+  if(!shooter||!Array.isArray(players)||
+   ![shooter.x,shooter.y,goalX,goalTop,goalBottom].every(Number.isFinite)||
+   Math.abs(goalX-shooter.x)<1||goalTop+12>=goalBottom-12)return Infinity;
+  const shotDx=goalX-shooter.x;
+  const firstY=goalTop+12,lastY=goalBottom-12;
+  const candidates=Array.from({length:7},(_,index)=>firstY+(lastY-firstY)*index/6);
+  const blockers=[];
+  for(const defender of players){
+   if(!defender||defender.t===shooter.t||defender.keeper||Number(defender.stun)>0||
+    !Number.isFinite(defender.x)||!Number.isFinite(defender.y))continue;
+   const currentProgress=(defender.x-shooter.x)/shotDx;
+   if(currentProgress<=.04||currentProgress>=.99)continue;
+   let x=defender.x,y=defender.y;
+   const hasMovement=Number.isFinite(defender.moveVX)&&Number.isFinite(defender.moveVY);
+   const speed=hasMovement?Math.hypot(defender.moveVX,defender.moveVY):0;
+   const inputX=Number.isFinite(defender.dx)?defender.dx:0;
+   const inputY=Number.isFinite(defender.dy)?defender.dy:0;
+   const lockedState=defender.down===true||(Number.isFinite(defender.z)&&defender.z>=20)||
+    ['slide','jump','shotDown','shotGetUp','hurt','keeperDive','keeperRecover'].includes(defender.action);
+   if(!lockedState&&hasMovement&&speed>=75&&Math.hypot(inputX,inputY)>=.15){
+    const lead=supportRunReceiverLead(defender,.12,36);
+    x+=lead.x;y+=lead.y;
+   }
+   const progress=(x-shooter.x)/shotDx;
+   if(progress<=.04||progress>=.99)continue;
+   blockers.push({y,progress});
+  }
+  if(!blockers.length)return Infinity;
+  let bestLaneClearance=0;
+  for(const targetY of candidates){
+   let laneClearance=Infinity;
+   for(const blocker of blockers){
+    const lineY=shooter.y+(targetY-shooter.y)*blocker.progress;
+    laneClearance=Math.min(laneClearance,Math.abs(blocker.y-lineY));
+   }
+   bestLaneClearance=Math.max(bestLaneClearance,laneClearance);
+  }
+  return bestLaneClearance*1.7;
+ }
+
 // Assign the closest available AI player as primary presser. A player already
 // committed to a slide, knockdown or recovery cannot press this frame; skip them
 // before choosing both the primary and cover defender.
@@ -3290,6 +3335,6 @@ function keeperLowCrossClaimTarget(keeper,ball,players,bounds){
  return target;
 }
 
-return {AI_LEVELS,attackingShotPressureDistance,keeperOutletLane,keeperShotReadY,keeperParryReboundTarget,keeperHighCrossClaimTarget,keeperLowCrossClaimTarget,keeperHighCrossPunchDecision,aiTuning,defensiveCounterpressTrapTarget,defensiveCarrierTurnVelocity:carrierTurnAwareVelocity,supportRunReceiverLead,defensivePressers,defensivePassLaneCoveredByPrimary,defensiveThirdManRunnerTarget,defensiveCarrierLeadTarget,defensiveCarrierSupportCoverTarget,defensiveTackleSlide,defensiveFirstTouchSlide,defensiveCutbackCoverTarget,defensiveGiveAndGoCoverTarget,attackingSupportRun,attackingThirdManRun,attackingSupportPass,attackingThroughBall,attackingCutbackPass,attackingGoalmouthPass,attackingGiveAndGoRun,attackingGiveAndGoReturnPass,attackingFirstTouchEscape,attackingFirstTouchOutlet,attackingCarryEscapeTarget,defensivePassReceiverCoverTarget,defensiveUntargetedPassCoverTarget,defensiveLoftedPassCoverTarget,defensiveLoftedPassJumpWindow,defensiveLooseBallPrimaryTarget,defensiveLooseBallCoverTarget,defensiveGroundSpillPrimaryTarget,defensiveGroundSpillCoverTarget,defensiveFirstTouchContestTarget,defensiveFirstTouchOutletCoverTarget,defensiveFirstTouchCarryContainTarget,defensiveMagicTrickReadTarget,defensiveMagicReadCounterpressTarget};})();
+return {AI_LEVELS,attackingShotPressureDistance,attackingShotLanePressureDistance,keeperOutletLane,keeperShotReadY,keeperParryReboundTarget,keeperHighCrossClaimTarget,keeperLowCrossClaimTarget,keeperHighCrossPunchDecision,aiTuning,defensiveCounterpressTrapTarget,defensiveCarrierTurnVelocity:carrierTurnAwareVelocity,supportRunReceiverLead,defensivePressers,defensivePassLaneCoveredByPrimary,defensiveThirdManRunnerTarget,defensiveCarrierLeadTarget,defensiveCarrierSupportCoverTarget,defensiveTackleSlide,defensiveFirstTouchSlide,defensiveCutbackCoverTarget,defensiveGiveAndGoCoverTarget,attackingSupportRun,attackingThirdManRun,attackingSupportPass,attackingThroughBall,attackingCutbackPass,attackingGoalmouthPass,attackingGiveAndGoRun,attackingGiveAndGoReturnPass,attackingFirstTouchEscape,attackingFirstTouchOutlet,attackingCarryEscapeTarget,defensivePassReceiverCoverTarget,defensiveUntargetedPassCoverTarget,defensiveLoftedPassCoverTarget,defensiveLoftedPassJumpWindow,defensiveLooseBallPrimaryTarget,defensiveLooseBallCoverTarget,defensiveGroundSpillPrimaryTarget,defensiveGroundSpillCoverTarget,defensiveFirstTouchContestTarget,defensiveFirstTouchOutletCoverTarget,defensiveFirstTouchCarryContainTarget,defensiveMagicTrickReadTarget,defensiveMagicReadCounterpressTarget};})();
 
 export {AI};

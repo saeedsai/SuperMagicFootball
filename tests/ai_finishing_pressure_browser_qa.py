@@ -39,6 +39,30 @@ with sync_playwright() as pw:
     try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;}
     return {team,agility,steer,shots,action:shooter.action};
    }
+
+   function runLane(team,blocked){
+    g.init({home:0,away:1,mode:'quick',humans:0});g.weather='Clear';g.options.difficulty=4;
+    const dir=team===0?1:-1,goalX=dir===1?field.x+field.w:field.x;
+    const shooter=g.player(team,3),screens=[g.player(1-team,3),g.player(1-team,4),g.player(1-team,5)];
+    for(const q of g.players)if(q!==shooter&&!screens.includes(q)){q.down=true;q.stun=1;q.aiTarget=null;}
+    Object.assign(shooter,{x:goalX-dir*400,y:middle,z:0,down:false,stun:0,cd:0,aiTimer:0,aiTarget:null,
+     action:'idle',actionTimer:0,trickCd:99,firstTouchControlTimer:0,firstTouchPressure:0,
+     aiAssistTarget:null,aiFirstTouchTarget:null,aiFirstTouchOutletUntil:0,moveVX:0,moveVY:0,dx:0,dy:0,face:dir,fatigue:0});
+    shooter.src={...shooter.src,shootAccuracy:100};
+    const ys=blocked?[632,middle,898]:[632,898];
+    screens.forEach((q,index)=>{
+     if(index>=ys.length){q.down=true;q.stun=1;return;}
+     Object.assign(q,{x:shooter.x+dir*150,y:ys[index],z:0,down:false,stun:0,cd:0,
+      action:'idle',actionTimer:0,moveVX:0,moveVY:0,dx:0,dy:0});
+    });
+    Object.assign(g.ball,{owner:shooter,x:shooter.x,y:shooter.y,z:0,vx:0,vy:0,vz:0,
+     pass:false,passTeam:null,passTarget:null,shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
+    g.clock=.2;g.driveAiCombo=()=>false;g.pass=()=>false;g.tryDribbleTrick=()=>false;
+    let shots=0;g.shoot=()=>{shots++;return true;};
+    const oldRandom=Math.random;Math.random=()=>.8;
+    try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;}
+    return {team,blocked,shots};
+   }
    const rows=[];
    for(const team of [0,1]){
     rows.push(run(team,100,-1));
@@ -46,7 +70,8 @@ with sync_playwright() as pw:
     rows.push(run(team,100,1));
     rows.push(run(team,100,0));
    }
-   return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
+   const laneRows=[];for(const team of [0,1]){laneRows.push(runLane(team,false));laneRows.push(runLane(team,true));}
+   return {rows,laneRows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
     teams:SupermagicFootball.teams.length};
   }''')
   assert result['buttons']==4,(label,result)
@@ -61,6 +86,12 @@ with sync_playwright() as pw:
    assert low_in['shots']==1,(label,low_in)
    assert high_away['shots']==1,(label,high_away)
    assert neutral['shots']==1,(label,neutral)
+  for team in [0,1]:
+   lanes=[row for row in result['laneRows'] if row['team']==team]
+   open_lane=next(row for row in lanes if not row['blocked'])
+   covered=next(row for row in lanes if row['blocked'])
+   assert open_lane['shots']==1,(label,open_lane)
+   assert covered['shots']==0,(label,covered)
   assert not errors,(label,errors)
   print('AI_FINISHING_PRESSURE_BROWSER_PASS',label,result,flush=True)
   context.close()
