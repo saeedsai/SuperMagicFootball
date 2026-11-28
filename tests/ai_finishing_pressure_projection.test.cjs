@@ -85,7 +85,7 @@ test('GameEngine feeds the projected pressure gap into the existing finishing pr
  assert.match(engine,/attackingShotPressureDistance\(p,defenders\)/);
  assert.match(engine,/attackingShotLanePressureDistance\(p,this\.players,t===0\?F\.x\+F\.w:F\.x,WORLD\.goalTop,WORLD\.goalBottom\)/);
  assert.match(engine,/const finishingPressure=Math\.min\(nearestDefender,lanePressure\)/);
- assert.match(engine,/SHOTFEEL\.aiFinishingPriority\(goalDistance,nearestDefender,stat\(p,'shootAccuracy'\),ai\.shootRate\)\*tactical\.shoot/);
+ assert.match(engine,/SHOTFEEL\.aiFinishingPriority\(goalDistance,finishingPressure,stat\(p,'shootAccuracy'\),ai\.shootRate\)\*tactical\.shoot/);
 });
 
 test('near-goal finishing adds pressure only when every candidate goalmouth lane is screened',async()=>{
