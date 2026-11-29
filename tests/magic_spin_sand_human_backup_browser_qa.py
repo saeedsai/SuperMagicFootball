@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify selected-human Spin Bump/Sand Trap backup counters in the live engine."""
+"""Verify grounded CPU backup counters for Spin Bump/Sand Trap in the live engine."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -55,12 +55,12 @@ SCRIPT=r"""() => {
    countered:event.countered,retainedPossession:g.ball.owner===carrier,cooldown:carrier.magicReadyAt-g.clock,cost:+(carrier.fatigue-.2).toFixed(3)});
  }
  const handoffs=[];
- for(const trick of ['spinBump','sandTrap'])for(const team of [0,1])for(const unavailable of ['down','invulnerable']){
+ for(const trick of ['spinBump','sandTrap'])for(const team of [0,1])for(const unavailable of ['down','invulnerable','non-counter-airborne']){
   const {carrier,human,cpu,backup}=setup(team,trick),dir=team===0?1:-1;
   Object.assign(human,{x:carrier.x+dir*170,y:carrier.y,dx:-dir,dy:0,face:-dir,action:'idle',actionTimer:0});
   Object.assign(cpu,{x:carrier.x+dir*45,y:carrier.y,dx:-dir,dy:0,face:-dir,z:0,stun:0,down:false,invuln:0,action:'idle',actionTimer:0});
   Object.assign(backup,{x:carrier.x+dir*70,y:carrier.y,dx:-dir,dy:0,face:-dir,z:0,stun:0,down:false,invuln:0,action:'idle',actionTimer:0});
-  if(unavailable==='down')cpu.down=true;else cpu.invuln=.4;
+  if(unavailable==='down')cpu.down=true;else if(unavailable==='invulnerable')cpu.invuln=.4;else Object.assign(cpu,{z:32,action:'idle',actionTimer:0});
   let hold=.35,steps=0;const dt=1/60;
   while(hold<.99&&backup.action!=='jump'&&steps<80){carrier.dribbleHold=hold;g.driveAI(backup,dt);hold=Math.min(.99,hold+dt);steps++;}
   if(backup.action!=='jump'||!(backup.actionTimer>0))throw Error('Ready backup did not JUMP past '+unavailable+' nearest defender '+trick+' '+JSON.stringify({team,hold,steps,action:backup.action}));
@@ -70,7 +70,7 @@ SCRIPT=r"""() => {
   const activated=g.tryMagicTrick(carrier),event=g.events.at(-1)||{};
   if(!activated||event.countered!==true||g.ball.owner!==carrier)throw Error('Actual resolver rejected ready-backup JUMP '+JSON.stringify({trick,team,unavailable,activated,event}));
   if(carrier.magicReadyAt!==16||Math.abs(carrier.fatigue-.245)>1e-9)throw Error('Handoff changed existing caster cooldown/fatigue');
-  handoffs.push({trick,team,unavailable,hold,steps,backupAction:backup.action,nearestDown:cpu.down,nearestInvulnerable:cpu.invuln>0,
+  handoffs.push({trick,team,unavailable,hold,steps,backupAction:backup.action,nearestDown:cpu.down,nearestInvulnerable:cpu.invuln>0,nearestNonCounterAirborne:unavailable==='non-counter-airborne'&&cpu.z>=20&&cpu.action!=='jump',
    humanSelected:g.controlled[human.t]===human.i,countered:event.countered});
  }
  const targetSelections=[];
@@ -121,7 +121,7 @@ with sync_playwright() as pw:
   page.set_content(HTML,wait_until='load')
   page.wait_for_function('!!window.SupermagicFootball?.game',timeout=60000)
   result=page.evaluate(SCRIPT)
-  assert len(result['results'])==4 and len(result['handoffs'])==8 and len(result['targetSelections'])==8 and len(result['duplicates'])==8 and result['controls']==4,result
+  assert len(result['results'])==4 and len(result['handoffs'])==12 and len(result['targetSelections'])==8 and len(result['duplicates'])==8 and result['controls']==4,result
   assert not errors,(label,errors)
   print('MAGIC_SPIN_SAND_HUMAN_BACKUP_BROWSER_PASS',label,result,flush=True)
   context.close()

@@ -2074,14 +2074,18 @@ class GameEngine{
   // Match tryMagicTrick's readyCounterTargets so an unavailable nearest CPU
   // cannot block a teammate who can still make the existing JUMP counter.
   const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
-  const ready=q=>q&&q.t!==carrier.t&&!q.keeper&&!q.down&&
-   Number.isFinite(Number(q.stun))&&Number(q.stun)<=0&&timerClear(q.invuln)&&
-   timerClear(q.shotImpactKnockdownPending)&&timerClear(q.shotImpactKnockdownTimer)&&
-   timerClear(q.shotImpactRiseTimer)&&!['shotDown','shotGetUp'].includes(q.action)&&
-   !(q.action==='hurt'&&(Number(q.actionTimer)||0)>0)&&
-   !(q.action==='jump'&&(Number(q.actionTimer)||0)>0&&Number.isFinite(Number(q.z))&&Number(q.z)<20)&&
-   (q.z==null||(Number.isFinite(Number(q.z))&&Number(q.z)>=0))&&
-   Number.isFinite(q.x)&&Number.isFinite(q.y);
+  const ready=q=>{
+   if(!q||q.t===carrier.t||q.keeper||q.down||!Number.isFinite(Number(q.stun))||
+    Number(q.stun)>0||!timerClear(q.invuln)||!timerClear(q.shotImpactKnockdownPending)||
+    !timerClear(q.shotImpactKnockdownTimer)||!timerClear(q.shotImpactRiseTimer)||
+    ['shotDown','shotGetUp'].includes(q.action)||
+    (q.action==='hurt'&&(Number(q.actionTimer)||0)>0)||
+    (q.action==='jump'&&(Number(q.actionTimer)||0)>0&&Number.isFinite(Number(q.z))&&Number(q.z)<20)||
+    !Number.isFinite(q.x)||!Number.isFinite(q.y))return false;
+   const height=q.z==null?0:Number(q.z);
+   // Only grounded defenders can start a new JUMP; an airborne JUMP remains a valid counter.
+   return Number.isFinite(height)&&height>=0&&(height<20||q.action==='jump'&&height>=20);
+  };
   const rivals=visibleWindup&&Array.isArray(this.players)
    ?this.players.filter(ready).sort((a,b)=>distance(carrier,a)-distance(carrier,b)):[];
   const target=rivals[0]||null;

@@ -153,6 +153,29 @@ test('Spin Bump/Sand Trap hands the JUMP read to the nearest ready CPU when the 
  }
 });
 
+test('Spin Bump/Sand Trap skips a non-counter airborne nearest marker and keeps the grounded CPU backup',()=>{
+ for(const id of ['spinBump','sandTrap'])for(const side of [0,1]){
+  const {game,carrier,target,other}=humanBackupFixture(side,id);
+  Object.assign(target,{z:32,action:'idle',actionTimer:0});
+  Object.assign(other,{z:0,action:'idle',actionTimer:0,down:false,stun:0,invuln:0});
+  let hold=.35,jumpedAt=null;const dt=1/60,reaction=aiData[2].reaction;
+  while(hold<1&&jumpedAt===null){
+   carrier.dribbleHold=hold;react.call(game,other,dt,reaction);
+   if(game.jumps)jumpedAt=hold;else hold=Math.min(1,hold+dt);
+  }
+  assert.notEqual(jumpedAt,null,id+', team '+side+': grounded CPU must inherit the counter');
+  assert.ok(jumpedAt<1,'backup JUMP must begin before the cast');
+  assert.equal(target.z,32,'the airborne selected human is not repositioned');
+  assert.equal(target.action,'idle','the selected human keeps direct control');
+  assert.equal(other.action,'jump');
+  assert.equal(game.controlled[side],target.i);
+  carrier.dribbleHold=1;
+  assert.equal(resolve.call(game,carrier),true);
+  assert.equal(game.events.at(-1).countered,true,'the actual resolver accepts the grounded teammate JUMP');
+  assert.equal(game.ball.owner,carrier,'counter preserves possession');
+ }
+});
+
 test('the live AI dispatch preserves its four-button action schema',()=>{
  assert.match(engine,/if\(this\.reactToSpinSandTrick\(p,dt,ai\.reaction\)\|\|p\.aiSpinSandThreat\)return/);
  const input=fs.readFileSync('src/modules/input.js','utf8');
