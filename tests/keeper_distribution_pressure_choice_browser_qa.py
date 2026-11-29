@@ -26,13 +26,13 @@ with sync_playwright() as pw:
     }
     Object.assign(keeper,{x:keeperX,y:keeperY,face:dir,keeper:true,stun:0,down:false,z:0,action:'idle',actionTimer:0,cd:0,keeperHold:.3});
     Object.assign(outlet,{x:keeperX+dir*430,y:keeperY,z:0,stun:0,down:false,action:'idle',actionTimer:0,moveVX:0,moveVY:0,shotImpactKnockdownTimer:0});
-    Object.assign(marker,{x:keeperX+dir*offset.x,y:keeperY+offset.y,z:0,stun:0,down:false,action:'idle',actionTimer:0,moveVX:offset.vx||0,moveVY:offset.vy||0});
+    Object.assign(marker,{x:keeperX+dir*offset.x,y:keeperY+offset.y,z:0,stun:0,down:false,action:'idle',actionTimer:0,moveVX:offset.vx||0,moveVY:offset.vy||0,dx:offset.dx||0,dy:offset.dy||0});
     const lane=g.keeperPassingLane(keeper,outlet,480),events=[];g.onEvent=event=>events.push(event);
     Object.assign(g.ball,{owner:keeper,x:keeper.x,y:keeper.y,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false});
     const distributed=g.distributeKeeper(keeper,'auto'),event=events.find(item=>item.type==='keeperDistribution');
     return {distributed,laneClear:lane.clear,mode:event?.mode,pressured:event?.pressured,target:event?.target};
    }
-   for(const side of [0,1])rows.push({side,moderate:run(side,{x:60,y:250}),immediate:run(side,{x:0,y:150}),blocked:run(side,{x:215,y:12})});
+   for(const side of [0,1])rows.push({side,moderate:run(side,{x:60,y:250}),immediate:run(side,{x:0,y:150,vy:-300,dy:-1}),blocked:run(side,{x:215,y:12})});
 
    function momentumChoice(side){
     g.init({home:0,away:9,humans:0,mode:'quick',options:{...g.options,weather:'Clear'}});g.matchState='play';g.cooldown=0;
