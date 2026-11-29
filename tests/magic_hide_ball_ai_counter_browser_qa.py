@@ -115,7 +115,34 @@ with sync_playwright() as pw:
     momentumAway.push({team,cpuAction:cpu.action,poked,humanAction:human.action,activated,
      countered:event.countered,hideBallTimer:carrier.hideBallTimer||0});
    }
-   return {backupOut,noDuplicate,misaligned,momentumRead,momentumAway,
+   const secondaryCpu=[];
+   for(const team of [0,1]){
+    for(const unavailable of ['facing-away','cooldown']){
+     const {carrier,human,cpu}=setup(team),secondary=g.player(1-team,2),
+      dir=team===0?1:-1,heading=-dir,originalRandom=Math.random;
+     Object.assign(human,{x:carrier.x+dir*150,y:carrier.y});
+     Object.assign(cpu,{x:carrier.x+dir*45,y:carrier.y,down:false,stun:0,invuln:0,z:0,
+      action:'idle',actionTimer:0,cd:unavailable==='cooldown'?.6:0,
+      dx:unavailable==='facing-away'?dir:heading,dy:0,face:unavailable==='facing-away'?dir:heading});
+     Object.assign(secondary,{x:carrier.x+dir*64,y:carrier.y,down:false,stun:0,invuln:0,z:0,
+      action:'idle',actionTimer:0,cd:0,dx:heading,dy:0,face:heading,moveVX:0,moveVY:0,
+      src:{...secondary.src,defence:80}});
+     carrier.dribbleHold=.9;carrier.magicReadyAt=0;carrier.fatigue=0;
+     carrier.down=false;carrier.stun=0;carrier.z=0;g.ball.owner=carrier;g.clock=10;
+     let nearestReacted=false,backupReacted=false,activated=false,event={};
+     try{
+      Math.random=()=>.999;
+      nearestReacted=g.reactToHideBallTrick(cpu,.4,.32);
+      backupReacted=g.reactToHideBallTrick(secondary,.4,.32);
+      carrier.dribbleHold=1;carrier.magicReadyAt=0;g.ball.owner=carrier;g.clock=10;
+      activated=g.tryMagicTrick(carrier);event=g.events.at(-1)||{};
+     }finally{Math.random=originalRandom;}
+     secondaryCpu.push({team,unavailable,nearestReacted,backupReacted,cpuAction:cpu.action,
+      secondaryAction:secondary.action,humanStillSelected:g.controlled[human.t]===human.i,
+      activated,countered:event.countered,ownerRetained:g.ball.owner===carrier,hideBallTimer:carrier.hideBallTimer||0});
+    }
+   }
+   return {backupOut,noDuplicate,misaligned,momentumRead,momentumAway,secondaryCpu,
     actions:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')
   assert result['actions']==4,(label,'gameplay action count changed',result)
@@ -141,6 +168,11 @@ with sync_playwright() as pw:
   for case in result['momentumAway']:
    assert not case['poked'] and case['cpuAction']!='punch',(label,'retreating velocity was overridden by stale facing',case)
    assert case['activated'] and case['countered'] is False and case['hideBallTimer']>0,(label,'retreating marker falsely countered Hide Ball',case)
+  for case in result['secondaryCpu']:
+   assert not case['nearestReacted'] and case['backupReacted'],(label,'unusable nearest CPU blocked the second responder',case)
+   assert case['cpuAction']=='idle' and case['secondaryAction']=='punch',(label,'wrong CPU supplied the Hide Ball poke',case)
+   assert case['humanStillSelected'],(label,'secondary response stole selected-human control',case)
+   assert case['activated'] and case['countered'] is True and case['ownerRetained'] and case['hideBallTimer']==0,(label,'secondary PASS poke was rejected by the real resolver',case)
   assert not errors,(label,errors)
   print('MAGIC_HIDE_BALL_HUMAN_BACKUP_BROWSER_PASS',label,result,flush=True)
   context.close()

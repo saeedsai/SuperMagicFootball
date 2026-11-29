@@ -2187,9 +2187,8 @@ class GameEngine{
    Number.isFinite(q.x)&&Number.isFinite(q.y);
   const rivals=visibleWindup&&Array.isArray(this.players)
    ?this.players.filter(ready).sort((a,b)=>distance(carrier,a)-distance(carrier,b)):[];
-  const target=rivals[0]||null;
   const clear=()=>{p.aiHideBallThreat=null;p.aiHideBallReaction=0;return false;};
-  if(!target)return clear();
+  if(!rivals.length)return clear();
   const selectedHuman=q=>typeof this.inControl==='function'&&this.inControl(q.t)&&
    Number.isInteger(q.i)&&Number.isInteger(this.controlled?.[q.t])&&this.controlled[q.t]===q.i;
   const facesCarrier=q=>{
@@ -2207,25 +2206,30 @@ class GameEngine{
   };
   const hasCounter=q=>q&&q.action==='punch'&&Number.isFinite(q.actionTimer)&&q.actionTimer>0&&
    Number.isFinite(q.z)&&q.z<20&&distance(carrier,q)<=70&&facesCarrier(q);
-  const teammateAlreadyCounters=rivals.some(q=>q!==target&&hasCounter(q));
-  const backup=selectedHuman(target)&&!hasCounter(target)&&!teammateAlreadyCounters
-   ?rivals.find(q=>q!==target&&!selectedHuman(q)&&distance(carrier,q)<=70&&facesCarrier(q)&&
-    !(q.action==='slide'&&(Number(q.actionTimer)||0)>0)&&
-    !(q.action==='hurt'&&(Number(q.actionTimer)||0)>0))||null
-   :null;
-  const responder=backup||target;
-  const threat=responder===p&&distance(carrier,p)<=70&&facesCarrier(p)?carrier:null;
+  if(hasCounter(p))return true;
+  if(rivals.some(q=>q!==p&&hasCounter(q)))return clear();
+  const reactionBudget=Number.isFinite(reactionSeconds)&&reactionSeconds>=0?reactionSeconds:.78;
+  // Skip nearer markers who cannot execute the existing PASS poke before the wind-up ends.
+  // A selected human remains in control; an active human/CPU poke is never duplicated.
+  const responder=rivals.find(q=>{
+   if(selectedHuman(q)||distance(carrier,q)>70||!facesCarrier(q))return false;
+   const z=q.z==null?0:Number(q.z);
+   if(!Number.isFinite(z)||z<0||z>=20||
+    (q.action==='jump'&&(Number(q.actionTimer)||0)>0))return false;
+   const rawCooldown=q.cd==null?0:Number(q.cd);
+   return Number.isFinite(rawCooldown)&&Math.max(0,rawCooldown)<=reactionBudget+1e-9;
+  })||null;
+  const threat=responder===p?carrier:null;
   if(!threat)return clear();
   if(p.z>=20||p.down||p.stun>0||p.action==='shotDown'||p.action==='shotGetUp'||
     p.action==='hurt'&&(p.actionTimer||0)>0||
     p.action==='jump'&&(p.actionTimer||0)>0||
     p.action==='slide'&&(p.actionTimer||0)>0)return clear();
-  if(p.action==='punch'&&Number.isFinite(p.actionTimer)&&p.actionTimer>0)return true;
   if(p.aiHideBallThreat!==threat){
    p.aiHideBallThreat=threat;
-   p.aiHideBallReaction=Number.isFinite(reactionSeconds)&&reactionSeconds>=0?reactionSeconds:.78;
+   p.aiHideBallReaction=reactionBudget;
   }
-  const remaining=Number.isFinite(p.aiHideBallReaction)&&p.aiHideBallReaction>=0?p.aiHideBallReaction:.78;
+  const remaining=Number.isFinite(p.aiHideBallReaction)&&p.aiHideBallReaction>=0?p.aiHideBallReaction:reactionBudget;
   const step=Number.isFinite(dt)?Math.max(0,dt):0;
   p.aiHideBallReaction=Math.max(0,remaining-step);
   if(p.aiHideBallReaction<=1e-9&&hold>=.84&&p.cd<=0){

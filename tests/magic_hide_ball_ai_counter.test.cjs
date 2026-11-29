@@ -232,3 +232,31 @@ test('actual GameEngine aligns a neutral-input Hide Ball PASS poke with closing 
   assert.equal(game.ball.owner,carrier);assert.equal(carrier.hideBallTimer||0,0);
  }
 });
+
+test('Hide Ball selects the next counter-capable CPU when the nearest marker faces away or remains on cooldown',()=>{
+ for(const side of [0,1])for(const unavailable of ['facing-away','cooldown']){
+  const {game,carrier,defender,other}=fixture(side,{hold:.9,gap:45});
+  const heading=side?1:-1;
+  Object.assign(defender,{x:carrier.x+(side?-45:45),y:carrier.y,
+   dx:unavailable==='facing-away'?-heading:heading,dy:0,
+   face:unavailable==='facing-away'?-heading:heading,
+   cd:unavailable==='cooldown'?.6:0,action:'idle',actionTimer:0,z:0});
+  Object.assign(other,{x:carrier.x+(side?-64:64),y:carrier.y,dx:heading,dy:0,
+   face:heading,cd:0,action:'idle',actionTimer:0,z:0,down:false,stun:0,invuln:0,
+   moveVX:0,moveVY:0,src:{...other.src,defence:80}});
+  let elapsed=.35;const dt=1/120;
+  while(elapsed<1&&!game.pokes){
+   carrier.dribbleHold=elapsed;
+   react.call(game,defender,dt,.32);
+   react.call(game,other,dt,.32);
+   elapsed=Math.min(1,elapsed+dt);
+  }
+  assert.equal(game.pokes,1,'the second CPU should cover the unusable nearest marker on team '+side+' ('+unavailable+')');
+  assert.equal(defender.action,'idle','the nearest unusable CPU must not start a false counter');
+  assert.equal(other.action,'punch','the next counter-capable CPU supplies the existing PASS poke');
+  carrier.dribbleHold=1;
+  assert.equal(resolve.call(game,carrier),true);
+  assert.equal(game.events.at(-1).countered,true,'the actual Hide Ball resolver accepts the backup poke');
+  assert.equal(carrier.hideBallTimer||0,0);
+ }
+});
