@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Desktop and simulated-touch real-engine acceptance for projected support-pass arrivals."""
 from pathlib import Path
+import math
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
+
+def alignment(a,b):
+ la=math.hypot(*a);lb=math.hypot(*b)
+ return (a[0]*b[0]+a[1]*b[1])/(la*lb) if la and lb else -1
 fixture=(ROOT/'tests/.generated/play.html').read_text(encoding='utf-8')
 html=fixture.split('<script type="module">',1)[0]+'</body></html>'
 js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
@@ -49,8 +54,10 @@ with sync_playwright() as pw:
     g.matchState='play';g.clock=10;
     const originalRandom=Math.random;Math.random=()=>0;
     try{g.driveAI(carrier,1/60);}finally{Math.random=originalRandom;}
-    const passEvent=g.events.filter(e=>e.mode==='supportRun'||e.mode==='ai').at(-1)||null;
-    rows.push({team,kind,mode:passEvent?.mode||null,target:g.ball.passTarget,expected:runner.src.id});
+    const passEvent=g.events.filter(e=>['supportRun','ai','giveAndGoStart'].includes(e.mode)).at(-1)||null;
+    const returnTarget=carrier.aiGiveAndGoRun?.target||null;
+    rows.push({team,kind,mode:passEvent?.mode||null,target:g.ball.passTarget,expected:runner.src.id,
+     returnTarget,passVX:g.ball.vx,passVY:g.ball.vy,carrierX:carrier.x,carrierY:carrier.y,runnerX:runner.x,runnerY:runner.y});
    }
    return {rows,teams:SupermagicFootball.teams.length,
     buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
@@ -59,7 +66,16 @@ with sync_playwright() as pw:
   assert result['buttons']==4,(kind,result)
   for row in result['rows']:
    if row['kind']=='moving-away':
-    assert row['mode']=='supportRun' and row['target']==row['expected'],(kind,row)
+    assert row['mode'] in ('supportRun','giveAndGoStart') and row['target']==row['expected'],(kind,row)
+    if row['mode']=='giveAndGoStart':
+     assert row['returnTarget'] is not None,(kind,row)
+     direction=1 if row['team']==0 else -1
+     assert direction*(row['returnTarget']['x']-row['carrierX'])>=70,(kind,row)
+     assert abs(row['returnTarget']['y']-row['carrierY'])>=60,(kind,row)
+     first=(row['passVX'],row['passVY'])
+     receiver=(row['runnerX']-row['carrierX'],row['runnerY']-row['carrierY'])
+     pocket=(row['returnTarget']['x']-row['carrierX'],row['returnTarget']['y']-row['carrierY'])
+     assert alignment(first,receiver)>alignment(first,pocket),(kind,row)
    else:
     assert row['mode'] is None and row['target'] is None,(kind,row)
   lane_result=page.evaluate("""() => {

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Desktop and simulated-touch real-engine acceptance for keeper-aware through balls."""
 from pathlib import Path
+import math
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
+
+def alignment(a,b):
+ la=math.hypot(*a);lb=math.hypot(*b)
+ return (a[0]*b[0]+a[1]*b[1])/(la*lb) if la and lb else -1
 fixture=(ROOT/'tests/.generated/play.html').read_text(encoding='utf-8')
 html=fixture.split('<script type="module">',1)[0]+'</body></html>'
 js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
@@ -64,7 +69,10 @@ with sync_playwright() as pw:
     const originalRandom=Math.random;Math.random=()=>0;
     try{g.driveAI(carrier,1/60);}finally{Math.random=originalRandom;}
     const event=g.events.at(-1)||{};
-    rows.push({team,kind,mode:event.mode,target:g.ball.passTarget,expected:runner.src.id});
+    rows.push({team,kind,mode:event.mode,target:g.ball.passTarget,expected:runner.src.id,
+     returnTarget:carrier.aiGiveAndGoRun?.target||null,passVX:g.ball.vx,passVY:g.ball.vy,
+     carrierX:carrier.x,carrierY:carrier.y,runnerX:runner.x,runnerY:runner.y,
+     keeperX:keeper.x,keeperY:keeper.y});
    }
    const turnRows=[],defenderRows=[];
    for(const team of [0,1])for(const agility of [100,50,1]){
@@ -160,10 +168,24 @@ with sync_playwright() as pw:
   for row in result['rows']:
    if row['kind']=='settling':
     assert row['target']!=row['expected'],(kind,row)
-    assert row['mode'] not in ('throughBall','supportRun'),(kind,row)
+    assert row['mode'] not in ('throughBall','supportRun','giveAndGoStart'),(kind,row)
    else:
-    expected='throughBall' if row['kind']=='weak' else 'supportRun'
-    assert row['mode']==expected,(kind,row,expected)
+    if row['kind']=='weak':
+     assert row['mode']=='throughBall',(kind,row)
+    else:
+     assert row['mode'] in ('supportRun','giveAndGoStart'),(kind,row)
+    assert row['target']==row['expected'],(kind,row)
+    if row['mode']=='giveAndGoStart':
+     assert row['returnTarget'] is not None,(kind,row)
+     direction=1 if row['team']==0 else -1
+     assert direction*(row['returnTarget']['x']-row['carrierX'])>=70,(kind,row)
+     assert abs(row['returnTarget']['y']-row['carrierY'])>=60,(kind,row)
+     first=(row['passVX'],row['passVY'])
+     receiver=(row['runnerX']-row['carrierX'],row['runnerY']-row['carrierY'])
+     pocket=(row['returnTarget']['x']-row['carrierX'],row['returnTarget']['y']-row['carrierY'])
+     assert alignment(first,receiver)>alignment(first,pocket),(kind,row)
+     keeperGap=math.hypot(row['keeperX']-row['returnTarget']['x'],row['keeperY']-row['returnTarget']['y'])
+     assert keeperGap>=58,(kind,row)
     assert row['target']==row['expected'],(kind,row)
   for team in [0,1]:
    profiles={row['agility']:row for row in result['turnRows'] if row['team']==team}
