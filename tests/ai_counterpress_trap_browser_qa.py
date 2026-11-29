@@ -62,7 +62,7 @@ with sync_playwright() as pw:
             assert row['dir']*(row['fresh']['x']-row['carrierX'])>50,(kind,row)
             assert row['fresh']['y']>row['low']['y']+12,(kind,row)
             assert abs(row['fresh']['y']-row['carrierY'])<70,(kind,row)
-            assert abs(row['expired']['y']-row['carrierY'])>70,(kind,row)
+            assert abs(row['expired']['y']-row['carrierY'])>abs(row['fresh']['y']-row['carrierY'])+40,(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'Agility-aware turnover trap, linear expiry fallback, mirrored engine, four actions and no JS errors',flush=True)
         ctx.close()

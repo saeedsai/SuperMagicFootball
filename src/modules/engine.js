@@ -564,6 +564,38 @@ function keeperDistributionReceiverReady(receiver){
  return Number.isFinite(receiver.x)&&Number.isFinite(receiver.y);
 }
 
+function keeperImmediateReleaseThreat(keeper,opponents,releaseSeconds=.18){
+ const clampTo=(value,min,max)=>Math.max(min,Math.min(max,value));
+ if(!keeper||!Array.isArray(opponents)||!Number.isFinite(keeper.x)||!Number.isFinite(keeper.y))return false;
+ const horizon=clampTo(Number.isFinite(releaseSeconds)?releaseSeconds:.18,.08,.24);
+ const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
+ return opponents.some(q=>{
+  if(!q||q===keeper||q.t===keeper.t||q.keeper||q.down||
+   !Number.isFinite(q.x)||!Number.isFinite(q.y)||
+   !timerClear(q.stun)||!timerClear(q.invuln)||!timerClear(q.slideTimer)||
+   !timerClear(q.shotImpactKnockdownPending)||!timerClear(q.shotImpactKnockdownTimer)||
+   !timerClear(q.shotImpactRiseTimer))return false;
+  const z=q.z==null?0:Number(q.z);
+  if(!Number.isFinite(z)||z<0||z>20||['shotDown','shotGetUp'].includes(q.action)||
+   ((q.action==='slide'||q.action==='hurt')&&!timerClear(q.actionTimer)))return false;
+  const vx=Number.isFinite(q.moveVX)?q.moveVX:Number.isFinite(q.vx)?q.vx:0;
+  const vy=Number.isFinite(q.moveVY)?q.moveVY:Number.isFinite(q.vy)?q.vy:0;
+  const speed=Math.hypot(vx,vy);
+  const steeringX=Number.isFinite(q.dx)?q.dx:0,steeringY=Number.isFinite(q.dy)?q.dy:0;
+  let endVX=vx,endVY=vy;
+  if(Number.isFinite(q.moveVX)&&Number.isFinite(q.moveVY)&&Number.isFinite(speed)&&
+   speed>=75&&Math.hypot(steeringX,steeringY)>=.15){
+   const turned=defensiveCarrierTurnVelocity(q,vx,vy,horizon);
+   if(Number.isFinite(turned?.x)&&Number.isFinite(turned?.y)){endVX=turned.x;endVY=turned.y;}
+  }
+  const leadX=clampTo((vx+endVX)*.5*horizon,-72,72);
+  const leadY=clampTo((vy+endVY)*.5*horizon,-72,72);
+  // A near-contact envelope is more meaningful than treating every nearby marker as an immediate threat.
+  const gap=Math.hypot(q.x+leadX-keeper.x,q.y+leadY-keeper.y);
+  return Number.isFinite(gap)&&gap<=112;
+ });
+}
+
 function keeperOutletScore(keeper,receiver,lane){
  const pressure=Number.isFinite(lane?.pressure)?Math.max(0,lane.pressure):0;
  const interception=Number(lane?.interception);
@@ -3220,14 +3252,7 @@ class GameEngine{
    mates.map(q=>({q,safe:this.keeperPassingLane(p,q,shortSpeed)})):scored);
   // Only an opponent who can reach the keeper during the short release window
   // forces an immediate long clearance; a moderate, off-lane presser does not.
-  const immediatePressure=opponents.some(q=>{
-   const z=q.z==null?0:Number(q.z);
-   if(q.down||!Number.isFinite(z)||z>20||q.action==='shotDown'||q.action==='shotGetUp')return false;
-   const vx=Number.isFinite(q.moveVX)?q.moveVX:Number.isFinite(q.vx)?q.vx:0;
-   const vy=Number.isFinite(q.moveVY)?q.moveVY:Number.isFinite(q.vy)?q.vy:0;
-   const future={x:q.x+clamp(vx*.18,-32,32),y:q.y+clamp(vy*.18,-32,32)};
-   return Number.isFinite(future.x)&&Number.isFinite(future.y)&&distance(p,future)<155;
-  });
+  const immediatePressure=keeperImmediateReleaseThreat(p,opponents,.18);
   // A clear flight lane is not enough if a defender is waiting at reception.
   // Penalize active defenders close to the outlet, without making a lone
   // viable teammate impossible to select or changing the long clearance.
