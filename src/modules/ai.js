@@ -2133,6 +2133,7 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
      forward=dir*dx,lateral=Math.abs(dy);
     if(range<135||range>740||forward<110||forward>650||lateral>285)continue;
     let nearest=Infinity;
+    const arrivalMarkers=[];
     for(const marker of defenders){
      const mx=velocity(marker,'x'),my=velocity(marker,'y');
      const turnHorizon=Math.min(markerHorizon,.18);
@@ -2140,17 +2141,68 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
      const remaining=markerHorizon-turnHorizon;
      const leadX=clampTo((mx+turned.x)*.5*turnHorizon+turned.x*remaining,-30,30);
      const leadY=clampTo((my+turned.y)*.5*turnHorizon+turned.y*remaining,-30,30);
-     nearest=Math.min(nearest,Math.hypot(marker.x+leadX-future.x,marker.y+leadY-future.y));
+     const markerX=marker.x+leadX,markerY=marker.y+leadY;
+     arrivalMarkers.push({q:marker,x:markerX,y:markerY,vx:turned.x,vy:turned.y});
+     nearest=Math.min(nearest,Math.hypot(markerX-future.x,markerY-future.y));
     }
     if(nearest<92)continue;
     const forwardRun=clampTo(dir*vx,-80,140);
     const score=forward*.34+Math.min(nearest,260)*.42-range*.22-lateral*.10+forwardRun*.08;
-    if(!best||score>best.score+1e-9)best={runner,future,score};
+    if(!best||score>best.score+1e-9)best={runner,future,score,arrivalMarkers};
    }
    if(!best)return null;
    const dx=best.future.x-carrier.x,dy=best.future.y-carrier.y;
-   const target={x:clampTo(carrier.x+dx*.56-dir*18,xMin+22,xMax-22),
+   let target={x:clampTo(carrier.x+dx*.56-dir*18,xMin+22,xMax-22),
     y:clampTo(carrier.y+dy*.56,yMin+23,yMax-23)};
+   // If the receiver has a genuinely open settling-touch lane, shade that
+   // corridor rather than standing only on the pass-to-carrier midpoint.
+   // The primary remains responsible for pressure; this is a bounded second-man screen.
+   const rawDribbling=best.runner.src?.dribbling;
+   const dribbling=rawDribbling!==null&&rawDribbling!==undefined&&String(rawDribbling).trim()!==''&&
+    Number.isFinite(Number(rawDribbling))?clampTo(Number(rawDribbling),1,100):50;
+   const blend=(dribbling-50)/50;
+   const diagonalForward=clampTo(72-blend*6,66,78),diagonalLateral=clampTo(78+blend*12,66,90);
+   const options=[
+    {x:best.future.x+dir*88,y:best.future.y},
+    {x:best.future.x+dir*diagonalForward,y:best.future.y-diagonalLateral},
+    {x:best.future.x+dir*diagonalForward,y:best.future.y+diagonalLateral}
+   ];
+   const localMarkers=best.arrivalMarkers.filter(marker=>dir*(marker.x-best.future.x)>=-28&&
+    Math.hypot(marker.x-best.future.x,marker.y-best.future.y)<=155);
+   const projected=localMarkers.map(marker=>{
+    const mover={...marker.q,moveVX:marker.vx,moveVY:marker.vy};
+    const turned=carrierTurnAwareVelocity(mover,marker.vx,marker.vy,.16);
+    const nextVX=Number.isFinite(turned?.x)?turned.x:marker.vx;
+    const nextVY=Number.isFinite(turned?.y)?turned.y:marker.vy;
+    return {x:marker.x+clampTo((marker.vx+nextVX)*.08,-36,36),
+     y:marker.y+clampTo((marker.vy+nextVY)*.08,-36,36)};
+   });
+   const segmentGap=(point,start,end)=>{
+    const sx=end.x-start.x,sy=end.y-start.y,length=sx*sx+sy*sy;
+    const along=length>1e-9?clampTo(((point.x-start.x)*sx+(point.y-start.y)*sy)/length,0,1):0;
+    return Math.hypot(point.x-(start.x+sx*along),point.y-(start.y+sy*along));
+   };
+   let openLane=null;
+   for(const option of options){
+    const end={x:clampTo(option.x,xMin+24,xMax-24),y:clampTo(option.y,yMin+24,yMax-24)};
+    if(Math.hypot(end.x-best.future.x,end.y-best.future.y)<42)continue;
+    let nearestEnd=projected.length?Infinity:180,nearestPath=projected.length?Infinity:120;
+    for(const marker of projected){
+     nearestEnd=Math.min(nearestEnd,Math.hypot(marker.x-end.x,marker.y-end.y));
+     nearestPath=Math.min(nearestPath,segmentGap(marker,best.future,end));
+    }
+    const margin=Math.min(nearestEnd-84,nearestPath-42);
+    if(!openLane||margin>openLane.margin)openLane={end,margin};
+   }
+   if(openLane&&openLane.margin>=0){
+    const coverTarget={x:clampTo(best.future.x+(openLane.end.x-best.future.x)*.48,xMin+22,xMax-22),
+     y:clampTo(best.future.y+(openLane.end.y-best.future.y)*.48,yMin+23,yMax-23)};
+    const clearOfTeammates=players.every(q=>q===defender||q===primary||q.t!==team||!active(q)||
+     Math.hypot(q.x-coverTarget.x,q.y-coverTarget.y)>=48);
+    if(Math.hypot(defender.x-coverTarget.x,defender.y-coverTarget.y)<=420&&
+     Math.hypot(primary.x-coverTarget.x,primary.y-coverTarget.y)>=44&&
+     Math.hypot(carrier.x-coverTarget.x,carrier.y-coverTarget.y)>=70&&clearOfTeammates)target=coverTarget;
+   }
    if(Math.hypot(target.x-carrier.x,target.y-carrier.y)<70||
     Math.hypot(target.x-primary.x,target.y-primary.y)<44)return null;
    return {runner:best.runner,target};

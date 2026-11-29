@@ -165,3 +165,33 @@ test('pressured first-touch outlet prefers the receiver with an open next-touch 
   assert.equal(selected.runner,runner,'the receiver with one clear settling-touch lane should beat the equally safe receiver screened on all three lanes for team '+carrier.t);
  }
 });
+
+test('second defender shades the most open first-touch settling lane and keeps the midpoint when all lanes are screened',async()=>{
+ const ENGINE=await loadEngine(),AI=await loadAI();
+ for(const defendingTeam of [0,1]){
+  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,primary,support,passer,intended,field}=f;
+  const dir=carrier.t===0?1:-1,bounds={xMin:field.x+24,xMax:field.x+field.w-24,
+   yMin:field.y+24,yMax:field.y+field.h-24};
+  Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68,hideBallTimer:0});
+  runner.src={...runner.src,dribbling:50};
+  Object.assign(runner,{x:carrier.x+dir*300,y:carrier.y,down:false,stun:0,z:0,action:'idle',
+   actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiAssistTarget:null,aiGiveAndGoRun:null});
+  const future={x:runner.x,y:runner.y};
+  const ready=(p,point)=>Object.assign(p,{x:point.x,y:point.y,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiAssistTarget:null,
+   aiGiveAndGoRun:null,aiFirstTouchTarget:null});
+  ready(primary,{x:carrier.x+dir*55,y:carrier.y-78});
+  ready(passer,{x:future.x+dir*88,y:future.y-41});
+  intended.down=true;
+  ready(support,{x:carrier.x+dir*90,y:carrier.y+180});
+  const open=AI.defensiveFirstTouchOutletCoverTarget(defendingTeam,carrier,game.players,bounds,support,primary,null);
+  assert.ok(open&&open.runner===runner,JSON.stringify({defendingTeam,open}));
+  assert.ok(dir*(open.target.x-future.x)>20&&open.target.y>future.y+20,
+   'support defender should shade the only open lower diagonal on team '+defendingTeam+': '+JSON.stringify(open));
+  ready(intended,{x:future.x+dir*42,y:future.y+106});
+  const screened=AI.defensiveFirstTouchOutletCoverTarget(defendingTeam,carrier,game.players,bounds,support,primary,null);
+  assert.ok(screened&&screened.runner===runner,JSON.stringify({defendingTeam,screened}));
+  assert.ok(Math.abs(screened.target.x-(carrier.x+dir*150))<1&&Math.abs(screened.target.y-carrier.y)<1,
+   'when all three settling lanes are screened, retain the established pass-midpoint cover on team '+defendingTeam+': '+JSON.stringify(screened));
+ }
+});
