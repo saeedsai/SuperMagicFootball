@@ -11,7 +11,7 @@ Deliver player-facing gameplay, four-action counterplay, existing-player graphic
 - Added mirrored actual-GameEngine Node and desktop/simulated-touch Chromium coverage for both directions, early-window and selected-human fallback.
 - Repaired the confirmed .455 Census UI-test selector: interrupted-result text belongs to `#onlineMatchRecoveryStatus`, not generic `#onlineMatchStatus`.
 
-## Next action
+## Next smallest action
 Run Modular QA and Full Regression Census on the exact .456 dev head. Fix confirmed failures without weakening acceptance. Promote only through the existing QA-gated main pipeline after all exact-head gates pass; independently verify main Census, Pages deployment and hosted bytes.
 
 ## Ownership and exclusions
