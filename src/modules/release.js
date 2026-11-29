@@ -1,7 +1,7 @@
 // Authoritative player-facing release metadata. Advance with each game candidate; certification requires exact-head QA and hosted verification.
 // Internal Git SHAs remain in GitHub Actions and release audit; never infer a deployed build from remote dev.
 const RELEASE=Object.freeze({
- version:'0.12.81.439',
+ version:'0.12.81.440',
  date:'2026-11-29',
  notes:Object.freeze([
   "AI-GIVE-AND-GO-RUN-MOMENTUM-LANE-01: When both safe diagonal return-run pockets are available, the CPU now prefers the lane aligned with the original passer's live 2D momentum after a bounded 120 ms Agility-limited turn. The tie-break is capped at 18 score units and applies only with complete movement axes, speed of at least 75 units/s and valid directional input; blocked pockets always yield to safety, while neutral, invalid and slow movement preserves the existing ordering. Return-run geometry, defender projections, active-slide handling, return-pass timing/physics, runtime-only intent, four actions, saves, rosters, persistence and offline play remain unchanged. Mirrored Node and actual-GameEngine desktop/simulated-touch Chromium regressions verify both teams, both momentum directions, blocked-lane priority and fallback.",
