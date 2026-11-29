@@ -71,7 +71,7 @@ with sync_playwright() as pw:
      assert row['returnTarget'] is not None,(kind,row)
      direction=1 if row['team']==0 else -1
      assert direction*(row['returnTarget']['x']-row['carrierX'])>=70,(kind,row)
-     assert abs(row['returnTarget']['y']-row['carrierY'])>=60,(kind,row)
+     assert abs(row['returnTarget']['y']-row['runnerY'])>=60,(kind,row)
      first=(row['passVX'],row['passVY'])
      receiver=(row['runnerX']-row['carrierX'],row['runnerY']-row['carrierY'])
      pocket=(row['returnTarget']['x']-row['carrierX'],row['returnTarget']['y']-row['carrierY'])

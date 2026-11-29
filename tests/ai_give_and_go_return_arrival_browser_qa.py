@@ -10,7 +10,7 @@ js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
 SCENARIO=r"""() => {
  const g=window.SupermagicFootball?.game;
  if(!g||!Array.isArray(g.players)||!g.driveAI)throw Error('live GameEngine unavailable');
- const F={x:150,y:155,w:2260.8,h:1220},rows=[],turnRows=[];
+ const F={x:150,y:155,w:2260.8,h:1220},rows=[],turnRows=[],flightRows=[];
  for(const team of [0,1])for(const agility of [100,1]){
   g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
   const dir=team===0?1:-1;
@@ -99,7 +99,30 @@ SCENARIO=r"""() => {
   if(!(Number.isFinite(highSlope)&&Number.isFinite(lowSlope)&&highSlope>lowSlope+.02))
    throw Error('return pass did not lead farther into high-Agility turn '+JSON.stringify({high,low,highSlope,lowSlope}));
  }
- return {rows,turnRows,teams:[0,1],agility:[100,1],actualEngine:true};
+ for(const team of [0,1]){
+  g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
+  const dir=team===0?1:-1,passer=g.players.find(p=>p.t===team&&p.i===3),
+   receiver=g.players.find(p=>p.t===team&&p.i===4);
+  if(!passer||!receiver)throw Error('pass-flight runner pair unavailable');
+  const x=F.x+F.w*(team===0?.35:.65),y=F.y+F.h*.5;
+  const target={x:x+dir*132,y:y+104};
+  for(const p of g.players)if(p!==passer&&p!==receiver)
+   Object.assign(p,{down:true,stun:0,z:0,action:'idle',actionTimer:0,slideTimer:0,
+    moveVX:0,moveVY:0,aiAssistTarget:null});
+  Object.assign(passer,{x,y,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+   aiTimer:1,aiTarget:{x:passer.homeX,y:passer.homeY},aiDetour:null,
+   aiGiveAndGoRun:{receiverId:receiver.src.id,target,expires:3}});
+  Object.assign(receiver,{x:x+dir*170,y:y+104,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,aiAssistTarget:null});
+  Object.assign(g.ball,{owner:null,pass:true,passTeam:team,passTarget:receiver.src.id,
+   attacker:team,lastTouchTeam:team,x:x+dir*70,y:y+45,z:0,vx:dir*420,vy:0,vz:0,
+   shot:null,strike:null,ordinaryShot:false,age:.12,canCollect:0});
+  g.clock=1;g.matchState='play';
+  g.driveAI(passer,1/60);
+  flightRows.push({team,target,aiTarget:passer.aiTarget,passTarget:g.ball.passTarget,
+   expected:receiver.src.id,owner:!!g.ball.owner});
+ }
+ return {rows,turnRows,flightRows,teams:[0,1],agility:[100,1],actualEngine:true};
 }"""
 
 with sync_playwright() as pw:
@@ -119,6 +142,10 @@ with sync_playwright() as pw:
   result=page.evaluate(SCENARIO)
   assert len(result['rows'])==4,result
   assert len(result['turnRows'])==4,result
+  assert len(result['flightRows'])==2,result
+  for row in result['flightRows']:
+   assert row['aiTarget']==row['target'],('passer must start its reserved return run during flight',kind,row)
+   assert row['passTarget']==row['expected'] and not row['owner'],(kind,row)
   assert not errors,errors
   results.append({'profile':kind,**result,'pageErrors':errors})
   context.close()

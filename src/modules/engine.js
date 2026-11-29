@@ -4148,7 +4148,10 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
    p.aiTarget={x:mark.target.x,y:mark.target.y};
   }
   const activeGiveAndGo=p.aiGiveAndGoRun;
-  if(activeGiveAndGo&&owner&&owner.t===t&&owner.src?.id===activeGiveAndGo.receiverId){
+  const activeGiveAndGoPassInFlight=!!(activeGiveAndGo&&!liveBall.owner&&
+   liveBall.attacker===t&&liveBall.passTarget===activeGiveAndGo.receiverId);
+  if(activeGiveAndGo&&((owner&&owner.t===t&&owner.src?.id===activeGiveAndGo.receiverId)||
+   activeGiveAndGoPassInFlight)){
    p.aiTarget={x:activeGiveAndGo.target.x,y:activeGiveAndGo.target.y};
   }
   if(owner===p&&this.ball.owner===p&&p.aiFirstTouchTarget&&

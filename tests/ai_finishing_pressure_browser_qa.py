@@ -34,9 +34,9 @@ with sync_playwright() as pw:
     Object.assign(g.ball,{owner:shooter,x:shooter.x,y:shooter.y,z:0,vx:0,vy:0,vz:0,
      pass:false,passTeam:null,passTarget:null,shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
     g.clock=.2;g.driveAiCombo=()=>false;g.pass=()=>false;g.tryDribbleTrick=()=>false;
-    let shots=0;g.shoot=()=>{shots++;return true;};
+    const originalShoot=g.shoot;let shots=0;g.shoot=()=>{shots++;return true;};
     const oldRandom=Math.random;Math.random=()=>.8;
-    try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;}
+    try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;g.shoot=originalShoot;}
     return {team,agility,steer,shots,action:shooter.action};
    }
 
@@ -58,9 +58,9 @@ with sync_playwright() as pw:
     Object.assign(g.ball,{owner:shooter,x:shooter.x,y:shooter.y,z:0,vx:0,vy:0,vz:0,
      pass:false,passTeam:null,passTarget:null,shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
     g.clock=.2;g.driveAiCombo=()=>false;g.pass=()=>false;g.tryDribbleTrick=()=>false;
-    let shots=0;g.shoot=()=>{shots++;return true;};
+    const originalShoot=g.shoot;let shots=0;g.shoot=()=>{shots++;return true;};
     const oldRandom=Math.random;Math.random=()=>.8;
-    try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;}
+    try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;g.shoot=originalShoot;}
     return {team,blocked,shots};
    }
    const rows=[];
@@ -91,10 +91,11 @@ with sync_playwright() as pw:
      shot:null,strike:null,ordinaryShot:false});
     g.clock=10;g.take(shooter);
     const firstTouch=shooter.firstTouchControlTimer>0,escape=!!shooter.aiFirstTouchTarget;
-    const oldRandom=Math.random;Math.random=()=>0;
+    const eventStart=g.events.length,oldRandom=Math.random;Math.random=()=>0;
     try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;}
     return {team,blocked,distance,firstTouch,escape,owner:g.ball.owner===shooter,
-     ordinaryShot:g.ball.ordinaryShot,action:shooter.action};
+     ordinaryShot:g.ball.ordinaryShot,action:shooter.action,
+     shotRelease:g.events.slice(eventStart).some(event=>event.type==='shotRelease')};
    }
    const laneRows=[];for(const team of [0,1]){laneRows.push(runLane(team,false));laneRows.push(runLane(team,true));}
    const firstTouchRows=[];for(const team of [0,1]){
@@ -129,11 +130,11 @@ with sync_playwright() as pw:
    blocked_row=next(row for row in first if row['blocked'])
    far_row=next(row for row in first if not row['blocked'] and row['distance']==650)
    assert open_row['firstTouch'] and open_row['escape'],(label,open_row)
-   assert not open_row['owner'] and open_row['ordinaryShot'] and open_row['action']=='kick',(label,open_row)
+   assert not open_row['owner'] and open_row['ordinaryShot'] and open_row['action']=='kick' and open_row['shotRelease'],(label,open_row)
    assert blocked_row['firstTouch'] and blocked_row['escape'],(label,blocked_row)
-   assert blocked_row['owner'] and not blocked_row['ordinaryShot'],(label,blocked_row)
+   assert blocked_row['owner'] and not blocked_row['ordinaryShot'] and not blocked_row['shotRelease'],(label,blocked_row)
    assert far_row['firstTouch'] and far_row['escape'],(label,far_row)
-   assert far_row['owner'] and not far_row['ordinaryShot'],(label,far_row)
+   assert far_row['owner'] and not far_row['ordinaryShot'] and not far_row['shotRelease'],(label,far_row)
   assert not errors,(label,errors)
   print('AI_FINISHING_PRESSURE_BROWSER_PASS',label,result,flush=True)
   context.close()

@@ -59,7 +59,7 @@ test('a passer reserved for the return run is not selected as a generic support 
  assert.equal(AI.attackingSupportRun([passer,receiver],0,receiver,null,bounds),null);
 });
 
-test('engine stores the runtime return intent and moves the passer only after the receiver controls the pass',async()=>{
+test('engine starts the reserved return run during pass flight and keeps it after receiver control',async()=>{
  const {AI,ENGINE}=await loadModules();
  const game=new ENGINE.GameEngine({halfSeconds:120});
  game.init({home:0,away:1,mode:'quick',humans:0});
@@ -90,10 +90,16 @@ test('engine stores the runtime return intent and moves the passer only after th
  assert.equal(passer.aiGiveAndGoRun.receiverId,receiver.src.id);
  assert.deepEqual(passer.aiGiveAndGoRun.target,returnRun.target);
  assert.equal(passer.src.aiGiveAndGoRun,undefined,'the intent must remain runtime-only');
+ passer.aiTimer=1;passer.aiTarget={x:passer.homeX,y:passer.homeY};passer.aiDetour=null;
+ game.driveAI(passer,.016);
+ assert.deepEqual(passer.aiTarget,returnRun.target,
+  'the passer must begin its reserved run while the opening PASS is still in flight');
+ assert.equal(game.ball.owner,null,'the first pass must still be travelling during the run start');
  game.ball.owner=receiver;game.ball.passTarget=null;game.clock+=.25;
  passer.aiTimer=1;passer.aiTarget={x:passer.homeX,y:passer.homeY};passer.aiDetour=null;
  game.driveAI(passer,.016);
- assert.deepEqual(passer.aiTarget,returnRun.target);
+ assert.deepEqual(passer.aiTarget,returnRun.target,
+  'the same return run continues after the receiver controls the ball');
  const opponent=game.players.find(p=>p.t===1&&!p.keeper);
  game.ball.owner=opponent;
  game.driveAI(passer,.016);
