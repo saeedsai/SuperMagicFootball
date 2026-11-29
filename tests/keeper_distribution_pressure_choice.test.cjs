@@ -13,6 +13,15 @@ const keeperOutletLane=vm.runInNewContext('(function(){'+ai.slice(helperStart,he
 const readyStart=engine.indexOf('function keeperDistributionReceiverReady('),readyEnd=engine.indexOf('\nfunction keeperOutletScore(',readyStart);
 assert.ok(readyStart>=0&&readyEnd>readyStart,'production receiver readiness helper exists');
 const keeperDistributionReceiverReady=vm.runInNewContext('(function(){'+engine.slice(readyStart,readyEnd)+';return keeperDistributionReceiverReady;})()', {});
+const turnStart=ai.indexOf('function carrierTurnAwareVelocity('),turnEnd=ai.indexOf('function keeperOutfielderTurnLead(',turnStart);
+assert.ok(turnStart>=0&&turnEnd>turnStart,'production Agility turn helper exists');
+const turnVelocity=vm.runInNewContext('(function(){'+ai.slice(turnStart,turnEnd)+';return carrierTurnAwareVelocity;})()', {});
+const threatStart=engine.indexOf('function keeperImmediateReleaseThreat('),threatEnd=engine.indexOf('function keeperOutletScore(',threatStart);
+assert.ok(threatStart>=0&&threatEnd>threatStart,'production immediate release threat helper exists');
+const keeperImmediateReleaseThreat=vm.runInNewContext(
+ '(function(defensiveCarrierTurnVelocity){'+engine.slice(threatStart,threatEnd)+';return keeperImmediateReleaseThreat;})',
+ {})(turnVelocity);
+
 const scoreStart=engine.indexOf('function keeperOutletScore('),scoreEnd=engine.indexOf('\n}',scoreStart)+2;
 assert.ok(scoreStart>=0&&scoreEnd>scoreStart,'production outlet score exists');
 const keeperOutletScore=vm.runInNewContext('('+engine.slice(scoreStart,scoreEnd)+')',{distance});
@@ -22,7 +31,7 @@ const keeperPassingLane=vm.runInNewContext('({'+engine.slice(passStart,passEnd)+
 const distStart=engine.indexOf('\n distributeKeeper(p,mode='),distEnd=engine.indexOf('\n\n // DRIBBLE while',distStart);
 assert.ok(distStart>=0&&distEnd>distStart,'production distribution method exists');
 const distributeKeeper=vm.runInNewContext('({'+engine.slice(distStart,distEnd)+'})',
- {distance,clamp,stat:()=>74,keeperOutletScore,keeperDistributionReceiverReady}).distributeKeeper;
+ {distance,clamp,stat:()=>74,keeperOutletScore,keeperDistributionReceiverReady,keeperImmediateReleaseThreat}).distributeKeeper;
 function fixture(team,offset){
  const dir=team===0?1:-1;
  const keeper={t:team,keeper:true,x:team===0?216:2344.8,y:765,z:0,stun:0,down:false,
@@ -31,7 +40,7 @@ function fixture(team,offset){
   action:'idle',actionTimer:0,moveVX:0,moveVY:0,shotImpactKnockdownTimer:0,
   src:{id:'outlet-'+team,name:'Outlet'}};
  const opponent={t:1-team,keeper:false,x:keeper.x+dir*offset.x,y:keeper.y+offset.y,z:0,
-  stun:0,down:false,action:'idle',actionTimer:0,moveVX:offset.vx||0,moveVY:offset.vy||0,
+  stun:0,down:false,action:'idle',actionTimer:0,moveVX:offset.vx||0,moveVY:offset.vy||0,dx:offset.dx||0,dy:offset.dy||0,
   src:{id:'marker-'+team,name:'Marker'}};
  const game={players:[keeper,receiver,opponent],ball:{owner:keeper},release:null,event:null,keeperPassingLane,
   keeperClearanceTarget(p){return {x:p.x+dir*900,y:p.y,receiver:null};},
@@ -51,7 +60,7 @@ for(const team of [0,1]){
   assert.equal(f.release.opts.z,46);assert.equal(f.release.opts.vz,45);assert.equal(f.release.opts.power,6);
  });
  test('team '+team+' still clears long under immediate pressure or a blocked short lane',()=>{
-  const immediate=fixture(team,{x:0,y:150}),immediateLane=immediate.game.keeperPassingLane(immediate.keeper,immediate.receiver,390+74*1.2);
+  const immediate=fixture(team,{x:0,y:150,vy:-300,dy:-1}),immediateLane=immediate.game.keeperPassingLane(immediate.keeper,immediate.receiver,390+74*1.2);
   assert.equal(immediateLane.clear,true);
   assert.equal(immediate.game.distributeKeeper(immediate.keeper,'auto'),true);
   assert.equal(immediate.event.mode,'long');assert.equal(immediate.release.opts.z,36);assert.equal(immediate.release.opts.vz,315);
