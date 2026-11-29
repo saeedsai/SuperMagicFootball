@@ -12,7 +12,7 @@ const keeperOutletScore=vm.runInNewContext('('+source.slice(start,end)+')',{
  distance,clamp,stat:()=>50
 });
 function fixture(team){
- const dir=team===0?1:-1,keeper={x:team===0?216:2344.8,y:765};
+ const dir=team===0?1:-1,keeper={x:team===0?216:2044.8,y:765};
  const receiver={x:keeper.x+dir*430,y:765,dx:0,dy:0,src:{stats:{dribbling:50,agility:50}}};
  const lane={pressure:0,interception:170};
  return {dir,keeper,receiver,lane,score:q=>keeperOutletScore(keeper,q,lane)};

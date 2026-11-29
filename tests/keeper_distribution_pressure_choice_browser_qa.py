@@ -18,11 +18,11 @@ with sync_playwright() as pw:
    const g=SupermagicFootball.game,rows=[];
    function run(side,offset){
     g.init({home:0,away:9,humans:0,mode:'quick',options:{...g.options,weather:'Clear'}});g.matchState='play';g.cooldown=0;
-    const dir=side===0?1:-1,keeper=g.player(side,0),outlet=g.player(side,1),marker=g.player(1-side,3),keeperX=side===0?216:2344.8,keeperY=765;
+    const dir=side===0?1:-1,keeper=g.player(side,0),outlet=g.player(side,1),marker=g.player(1-side,3),keeperX=side===0?216:2044.8,keeperY=765;
     for(const p of g.players){
      Object.assign(p,{stun:0,down:false,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,vx:0,vy:0,shotImpactKnockdownTimer:0});
      if(p.t===side&&!p.keeper&&p!==outlet)Object.assign(p,{x:side===0?1700:800,y:210+(p.i%5)*25});
-     if(p.t!==side&&!p.keeper)Object.assign(p,{x:side===0?1800:600,y:220+(p.i%5)*25});
+     if(p.t!==side&&!p.keeper)Object.assign(p,{x:side===0?1800:600,y:500});
     }
     Object.assign(keeper,{x:keeperX,y:keeperY,face:dir,keeper:true,stun:0,down:false,z:0,action:'idle',actionTimer:0,cd:0,keeperHold:.3});
     Object.assign(outlet,{x:keeperX+dir*430,y:keeperY,z:0,stun:0,down:false,action:'idle',actionTimer:0,moveVX:0,moveVY:0,shotImpactKnockdownTimer:0});
