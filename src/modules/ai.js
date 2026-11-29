@@ -2578,8 +2578,22 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
    const segment=dx*dx+dy*dy;
    let nearest=Infinity,blocked=false;
    for(const defender of laneDefenders){
-    const futureX=defender.x+clampTo(velocity(defender,'x')*arrival,-72,72);
-    const futureY=defender.y+clampTo(velocity(defender,'y')*arrival,-72,72);
+    const vx=velocity(defender,'x'),vy=velocity(defender,'y');
+    let leadX=vx*arrival,leadY=vy*arrival;
+    // Grounded outfield markers use the same live Agility turn as their
+    // defensive outlet read. Keep keepers on the previous linear read and
+    // let active slides use their separate swept-path calculation.
+    if(!defender.keeper){
+     const turnSeconds=Math.min(.18,arrival);
+     const turned=carrierTurnAwareVelocity(defender,vx,vy,turnSeconds);
+     if(turned.x!==vx||turned.y!==vy){
+      const remaining=arrival-turnSeconds;
+      leadX=(vx+turned.x)*.5*turnSeconds+turned.x*remaining;
+      leadY=(vy+turned.y)*.5*turnSeconds+turned.y*remaining;
+     }
+    }
+    const futureX=defender.x+clampTo(leadX,-72,72);
+    const futureY=defender.y+clampTo(leadY,-72,72);
     const gap=Math.hypot(futureX-target.x,futureY-target.y);
     nearest=Math.min(nearest,gap);
     if(gap<82){blocked=true;break;}

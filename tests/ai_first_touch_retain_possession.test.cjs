@@ -78,3 +78,40 @@ test('first-touch outlet checks the same capped receiver lead that GameEngine.pa
   assert.equal(safe.target.y,releasePoint.y);
  }
 });
+
+test('first-touch outlet projects outfield markers through their Agility-limited turn and preserves neutral, retreating and keeper fallbacks',async()=>{
+ const ENGINE=await loadEngine(),AI=await loadAI();
+ for(const defendingTeam of [0,1]){
+  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,primary,support,field}=f;
+  const dir=carrier.t===0?1:-1,bounds={xMin:field.x+24,xMax:field.x+field.w-24,yMin:field.y+24,yMax:field.y+field.h-24};
+  Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68});
+  Object.assign(runner,{x:carrier.x,y:carrier.y+400,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+   moveVX:dir*220,moveVY:0,dx:dir,dy:0,aiAssistTarget:null,firstTouchControlTimer:0});
+  Object.assign(primary,{x:carrier.x+dir*55,y:carrier.y-160,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+   moveVX:0,moveVY:0,slideTimer:0});
+  support.down=true;
+  const open=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.ok(open&&open.runner===runner,JSON.stringify({defendingTeam,open}));
+  Object.assign(support,{x:open.target.x+dir*110,y:open.target.y-20,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+   moveVX:0,moveVY:150,dx:-dir,dy:0,aiAssistTarget:null});
+  support.src.agility=1;
+  const lowAgility=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.ok(lowAgility&&lowAgility.runner===runner,JSON.stringify({defendingTeam,lowAgility}));
+  support.src.agility=100;
+  const highAgility=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.equal(highAgility,null,JSON.stringify({defendingTeam,highAgility}));
+  support.dx=NaN;support.dy=NaN;
+  const neutral=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.ok(neutral&&neutral.runner===runner,JSON.stringify({defendingTeam,neutral}));
+  support.dx=dir;support.dy=0;
+  const turningAway=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.ok(turningAway&&turningAway.runner===runner,JSON.stringify({defendingTeam,turningAway}));
+  support.down=true;
+  const keeper=game.players.find(q=>q.t!==carrier.t&&q.keeper);
+  Object.assign(keeper,{x:open.target.x+dir*110,y:open.target.y-20,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+   moveVX:0,moveVY:150,dx:-dir,dy:0});
+  keeper.src.agility=100;
+  const keeperLinear=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.ok(keeperLinear&&keeperLinear.runner===runner,JSON.stringify({defendingTeam,keeperLinear}));
+ }
+});

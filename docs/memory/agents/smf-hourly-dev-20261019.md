@@ -3,25 +3,24 @@
 Updated: 2026-11-29
 
 ## Mission
-Deliver player-facing football AI, counterable Magic Tricks, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 teams, 2,676 player identities/order/ratios, six formations, four actions, saves and offline play.
+Deliver player-facing football AI, counterable Magic Tricks, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 team and 2,676 player identities/order/ratios, six formations, four actions, saves and offline play.
 
 ## Current checkpoint
-- Candidate .422 (0.12.81.422) passed exact-head Modular QA and all four Node/four Chromium Census shards, then was promoted to main on `e719fffe7a1c65574850d087c0f868101421fc63`. Main Census #46201189770 and Pages deployment #46201183832 passed; hosted-pages smoke passed.
-- Candidate .423 adds KEEPER-PARRY-TEAMMATE-OUTLET-01. The existing goalkeeper parry still selects the safer corridor against active opponents first. When both sides are within 24 units of equal clearance, it may prefer a ready grounded teammate within 170 units of the projected second-ball pocket, only when that teammate is at least 45 units closer than support on the selected side.
-- Teammate movement is projected for 0.42 seconds through the existing Agility-limited turn and capped at ±150 units per axis. The forward eligibility band is 35–420 units. No reachable teammate preserves the shot-angle fallback. Catch/parry thresholds, ball velocity, rebound metadata, dive recovery, four actions, saves, rosters, persistence and offline play are unchanged.
-- Focused regressions: `tests/keeper_parry_lane.test.cjs` and actual-GameEngine desktop/simulated-touch `tests/keeper_parry_lane_browser_qa.py`.
-- First exact-head Census #46205043995 passed fixture build, all **3,108 Node tests** and roster contracts, then failed Python compilation because the new browser assertion used JavaScript `assert.equal` syntax. Corrected it to native Python `assert`; no production code or acceptance condition changed. Fresh exact-head gates are required.
+- Candidate .423 (0.12.81.423) is now promoted to the shared main/dev head `0eceaa6c56c227512058ce96bf7fe3cd514a5293`. Exact-head Modular QA #46205233447 and Full Regression Census #46205233445 passed; all four Node and four Chromium shards passed after the browser assertion syntax repair. Main Census #46206326740 and Pages deployment #46206321058 passed; hosted-pages smoke passed.
+- Candidate .424 implements AI-FIRST-TOUCH-OUTLET-DEFENDER-TURN-READ-01 in `src/modules/ai.js`: pressured first-touch outlet safety now projects eligible outfield markers through their bounded Agility-limited live turn at pass arrival. High-Agility turn-in can close a pocket that low-Agility cross-track momentum leaves open. Turn-away/neutral/slow/invalid fallback remains linear; goalkeepers retain their linear read; active slides keep their swept-path check.
+- Focused mirrored Node and actual-GameEngine desktop/simulated-touch Chromium coverage is added in `tests/ai_first_touch_retain_possession.test.cjs` and `tests/ai_first_touch_retain_possession_browser_qa.py`.
+- Exact-head Modular QA and four-Node/four-Chromium Full Regression Census for .424 are pending.
 
 ## Next smallest action
-Run exact-head Modular QA and Full Regression Census after the browser-test syntax correction. Confirm both the outlet preference and safety-over-outlet scenarios execute in desktop and simulated-touch Chromium. Verify all four Node and four Chromium shards, especially both goal directions, outlet preference and safety-over-outlet priority in actual desktop/touch gameplay. Fix only confirmed failures without weakening assertions. Promote only through the existing QA-gated main pipeline after a green exact head; then independently verify main Census, Pages deployment and hosted bytes.
+Verify .424 exact-head Modular QA and all four Node/four Chromium Census shards. Check the new high/low-Agility turn-in and neutral/away/keeper fallback cases in both teams and desktop/simulated-touch GameEngine. Fix only confirmed failures without weakening assertions. Promote only through the existing QA-gated main pipeline after a green exact head; independently verify main Census, Pages deployment and hosted bytes.
 
 ## Ownership and exclusions
 Work directly on existing `dev`; no new branch, force-push, history rewrite, security bypass, unapproved concept heroes, copied graphics, roster/stat edits, save-schema changes or fifth action. Update only this checkpoint. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no physical LAN certification or authenticated online-hosting claim.
 
 ## Evidence
-- .422 Modular QA #46200291049 passed; Full Regression Census #46200291069 passed preflight, preview, all four Node and all four Chromium shards, and QA-gated promotion succeeded.
-- Main .422 Census #46201189770 passed preflight, preview, all four Node and all four Chromium shards plus hosted-pages smoke; Pages deployment #46201183832 succeeded.
-- Candidate .423 focused Node/Chromium execution is not yet observed; exact-head CI is pending.
+- Base dev/main SHA before .424: `0eceaa6c56c227512058ce96bf7fe3cd514a5293`.
+- .423 Modular QA #46205233447 and Full Regression Census #46205233445 passed.
+- Main .423 Census #46206326740 passed preflight, preview, all four Node and all four Chromium shards plus hosted-pages smoke; Pages #46206321058 succeeded.
 - GitHub REST reports `dev.protected=false` and `main.protected=false`; #87 remains open. #86 and #48 remain open.
 
 ## Cleanup
