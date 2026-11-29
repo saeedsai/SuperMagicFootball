@@ -40,6 +40,34 @@ test('return-lane cover follows a short carrier movement lead and expires cleanl
  assert.ok(Math.abs(point.y-(start.y+(f.target.y-start.y)*.56))<1);
  assert.equal(AI.defensiveGiveAndGoCoverTarget(0,f.carrier,f.players,bounds,2.01),null);
 });
+test('return-lane cover projects carrier and runner turns by Agility in both directions',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrierCase=fixture(team);
+  Object.assign(carrierCase.carrier,{moveVX:dir*180,moveVY:0,dx:0,dy:1,
+   src:{...carrierCase.carrier.src,agility:100}});
+  const highCarrier=AI.defensiveGiveAndGoCoverTarget(team,carrierCase.carrier,carrierCase.players,bounds,1);
+  assert.ok(highCarrier);
+  carrierCase.carrier.src.agility=1;
+  const lowCarrier=AI.defensiveGiveAndGoCoverTarget(team,carrierCase.carrier,carrierCase.players,bounds,1);
+  assert.ok(lowCarrier);
+  assert.ok(highCarrier.y>lowCarrier.y+1.5,'carrier turn must move cover for team '+team);
+  const runnerCase=fixture(team);
+  runnerCase.runner.x=runnerCase.target.x-dir*60;
+  runnerCase.runner.y=runnerCase.target.y+230;
+  Object.assign(runnerCase.runner,{moveVX:dir*600,moveVY:0,dx:0,dy:-1,
+   src:{...runnerCase.runner.src,agility:100}});
+  assert.ok(AI.defensiveGiveAndGoCoverTarget(team,runnerCase.carrier,runnerCase.players,bounds,1),
+   'agile runner turning into pocket remains screenable');
+  runnerCase.runner.src.agility=1;
+  assert.equal(AI.defensiveGiveAndGoCoverTarget(team,runnerCase.carrier,runnerCase.players,bounds,1),null,
+   'low-Agility runner remains outside the 220-unit lane window');
+  runnerCase.runner.src.agility=100;runnerCase.runner.dx=NaN;runnerCase.runner.dy=Infinity;
+  assert.equal(AI.defensiveGiveAndGoCoverTarget(team,runnerCase.carrier,runnerCase.players,bounds,1),null,
+   'invalid steering retains linear fallback');
+ }
+});
+
 test('cover ignores mismatched receivers, unavailable runners and invalid return lanes',async()=>{
  const {AI}=await loadModules(),f=fixture(0);
  const run=()=>AI.defensiveGiveAndGoCoverTarget(0,f.carrier,f.players,bounds,1);

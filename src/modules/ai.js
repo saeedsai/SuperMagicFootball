@@ -1551,10 +1551,26 @@ function defensiveGiveAndGoCoverTarget(team,carrier,players,bounds,now=0){
   const legacy=axis==='x'?p?.vx:p?.vy;
   return Number.isFinite(legacy)?legacy:0;
  };
- const start={
-  x:carrier.x+clampTo(velocity(carrier,'x')*.08,-18,18),
-  y:carrier.y+clampTo(velocity(carrier,'y')*.08,-18,18)
+ // Keep the existing per-axis lead caps, but do not assume a moving
+ // carrier or return runner continues on a stale heading when live steering
+ // already describes a turn. Incomplete/neutral/slow state remains linear.
+ const turnLead=(player,horizon,cap)=>{
+  const vx=velocity(player,'x'),vy=velocity(player,'y');
+  const limit=Math.abs(cap);
+  const linear={x:clampTo(vx*horizon,-limit,limit),y:clampTo(vy*horizon,-limit,limit)};
+  const inputX=Number.isFinite(player?.dx)?player.dx:NaN;
+  const inputY=Number.isFinite(player?.dy)?player.dy:NaN;
+  const speed=Math.hypot(vx,vy),inputLength=Math.hypot(inputX,inputY);
+  if(!Number.isFinite(player?.moveVX)||!Number.isFinite(player?.moveVY)||
+   !Number.isFinite(speed)||speed<75||!Number.isFinite(inputLength)||inputLength<.15)return linear;
+  const turned=carrierTurnAwareVelocity(player,vx,vy,horizon);
+  return {
+   x:clampTo((vx+turned.x)*.5*horizon,-limit,limit),
+   y:clampTo((vy+turned.y)*.5*horizon,-limit,limit)
+  };
  };
+ const carrierLead=turnLead(carrier,.08,18);
+ const start={x:carrier.x+carrierLead.x,y:carrier.y+carrierLead.y};
  const attackDir=carrier.t===0?1:-1;
  let best=null;
  for(const runner of players){
@@ -1567,8 +1583,9 @@ function defensiveGiveAndGoCoverTarget(team,carrier,players,bounds,now=0){
   const forward=(target.x-start.x)*attackDir;
   const range=Math.hypot(target.x-start.x,target.y-start.y);
   if(forward<70||forward>360||range<96||range>420)continue;
-  const runnerX=runner.x+clampTo(velocity(runner,'x')*.10,-22,22);
-  const runnerY=runner.y+clampTo(velocity(runner,'y')*.10,-22,22);
+  const runnerLead=turnLead(runner,.10,22);
+  const runnerX=runner.x+runnerLead.x;
+  const runnerY=runner.y+runnerLead.y;
   const laneGap=Math.hypot(runnerX-target.x,runnerY-target.y);
   if(laneGap>220)continue;
   const runDX=target.x-runner.x,runDY=target.y-runner.y;
