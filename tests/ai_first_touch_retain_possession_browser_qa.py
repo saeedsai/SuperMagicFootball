@@ -85,6 +85,37 @@ with sync_playwright() as pw:
   for row in turning['rows']:
    if row['profile']=='high':assert row['passIntents']==0 and row['owner'],(kind,row)
    else:assert row['passIntents']>0 and row['target']==row['runner'],(kind,row)
+
+  escapeTurns=page.evaluate("""() => {
+   const g=SupermagicFootball.game,rows=[],x=1250,y=750;
+   for(const team of [0,1])for(const profile of ['low','high','neutral','away']){
+    g.init({home:0,away:1,mode:'quick',humans:0});
+    const dir=team===0?1:-1,carrier=g.player(team,3),defender=g.player(1-team,3),passer=g.player(team,2);
+    const keep=new Set([carrier,defender,passer]);
+    for(const q of g.players)if(!keep.has(q)&&!q.keeper){q.down=true;q.stun=0;q.z=0;}
+    Object.assign(carrier,{x,y,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+     moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,aiGiveAndGoRun:null});
+    Object.assign(defender,{x:x+dir*93,y:y+6,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+     moveVX:-dir*180,moveVY:-146,dx:profile==='neutral'?NaN:profile==='away'?dir:-dir*.46,
+     dy:profile==='neutral'?NaN:profile==='away'?0:.86,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+    defender.src.agility=profile==='low'?1:100;
+    Object.assign(passer,{down:true,stun:0,z:0});
+    Object.assign(g.ball,{owner:null,pass:true,passFrom:passer.src.id,passTeam:team,
+     passTarget:carrier.src.id,attacker:team,lastTouchTeam:team,x:x-dir*70,y,z:8,
+     vx:dir*600,vy:0,vz:0,age:.1,canCollect:0,shot:null,strike:null,ordinaryShot:false});
+    g.clock=10;g.take(carrier);
+    rows.push({team,profile,pressure:carrier.firstTouchPressure,control:carrier.firstTouchControlTimer,
+     target:carrier.aiFirstTouchTarget?{x:carrier.aiFirstTouchTarget.x,y:carrier.aiFirstTouchTarget.y}:null});
+   }
+   return {rows,teams:SupermagicFootball.teams.length};
+  }""")
+  assert escapeTurns['teams']>=223,(kind,escapeTurns)
+  for row in escapeTurns['rows']:
+   assert row['pressure']>0 and row['control']>0,(kind,row)
+   assert row['target'] is not None,(kind,row)
+   if row['profile']=='high':assert row['target']['y']<750,(kind,row)
+   else:assert row['target']['y']>750,(kind,row)
+
   assert not errors,(kind,errors)
   print('PASS',kind,'first-touch outlet respects outfield Agility turn-in while preserving low/neutral/away fallback on both teams',flush=True)
   print('PASS',kind,'retains possession, rejects a future-lead blocked outlet, resumes ordinary passing after expiry, mirrored sides, no JavaScript errors',flush=True)

@@ -115,3 +115,27 @@ test('first-touch outlet projects outfield markers through their Agility-limited
   assert.ok(keeperLinear&&keeperLinear.runner===runner,JSON.stringify({defendingTeam,keeperLinear}));
  }
 });
+
+test('first-touch escape projects a defender turn before choosing the settling-touch diagonal',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrier={t:team,x:1000,y:700,keeper:false,down:false,stun:0,z:0,
+   firstTouchControlTimer:.16,firstTouchPressure:.8,src:{dribbling:50},action:'idle'};
+  const bounds={xMin:0,xMax:2200,yMin:0,yMax:1500};
+  const makeDefender=(agility,dx=-dir*.46,dy=.86)=>({
+   t:1-team,x:carrier.x+dir*93,y:carrier.y+6,keeper:false,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,moveVX:-dir*180,moveVY:-146,dx,dy,src:{agility}
+  });
+  const low=AI.attackingFirstTouchEscape([carrier,makeDefender(1)],team,carrier,bounds,.16);
+  const high=AI.attackingFirstTouchEscape([carrier,makeDefender(100)],team,carrier,bounds,.16);
+  const neutral=AI.attackingFirstTouchEscape([carrier,makeDefender(100,NaN,NaN)],team,carrier,bounds,.16);
+  const away=AI.attackingFirstTouchEscape([carrier,makeDefender(100,dir,0)],team,carrier,bounds,.16);
+  assert.ok(low&&high,JSON.stringify({team,low,high}));
+  assert.equal(low.x,carrier.x+dir*72);
+  assert.equal(low.y,carrier.y+78,'low-Agility cross-track momentum leaves the lower diagonal open');
+  assert.equal(high.x,carrier.x+dir*72);
+  assert.equal(high.y,carrier.y-78,'high-Agility turn-in closes the lower diagonal, so CPU selects the opposite lane');
+  assert.deepEqual(neutral,low,'neutral steering retains the exact linear fallback');
+  assert.deepEqual(away,low,'turning away retains the previously safe diagonal');
+ }
+});

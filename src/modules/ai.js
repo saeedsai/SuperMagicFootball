@@ -2398,10 +2398,21 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
   !(p.action==='hurt'&&(Number(p.actionTimer)||0)>0)&&Number.isFinite(p.x)&&Number.isFinite(p.y);
  const horizon=clampTo(Number.isFinite(horizonSeconds)?horizonSeconds:.16,.08,.20);
  // A live slide has its own swept direction/speed; do not freeze it at moveVX/moveVY.
- const defenders=players.filter(p=>ready(p)&&!activeSlide(p)).map(q=>({
-  q,x:q.x+clampTo((Number.isFinite(q.moveVX)?q.moveVX:0)*horizon,-36,36),
-  y:q.y+clampTo((Number.isFinite(q.moveVY)?q.moveVY:0)*horizon,-36,36)
- }));
+ const defenders=players.filter(p=>ready(p)&&!activeSlide(p)).map(q=>{
+  const hasMovement=Number.isFinite(q.moveVX)&&Number.isFinite(q.moveVY);
+  const vx=Number.isFinite(q.moveVX)?q.moveVX:0,vy=Number.isFinite(q.moveVY)?q.moveVY:0;
+  let travelX=vx*horizon,travelY=vy*horizon;
+  const steeringX=Number.isFinite(q.dx)?q.dx:0,steeringY=Number.isFinite(q.dy)?q.dy:0;
+  // A defender cutting into the settling-touch lane can close it during the
+  // same short horizon; neutral/slow/legacy motion remains exactly linear.
+  if(hasMovement&&Math.hypot(vx,vy)>=75&&Math.hypot(steeringX,steeringY)>=.15){
+   const turnSeconds=Math.min(.18,horizon);
+   const turned=carrierTurnAwareVelocity(q,vx,vy,turnSeconds);
+   travelX=(vx+turned.x)*.5*turnSeconds+turned.x*(horizon-turnSeconds);
+   travelY=(vy+turned.y)*.5*turnSeconds+turned.y*(horizon-turnSeconds);
+  }
+  return {q,x:q.x+clampTo(travelX,-36,36),y:q.y+clampTo(travelY,-36,36)};
+ });
  const nearby=defenders.filter(q=>Math.hypot(q.x-carrier.x,q.y-carrier.y)<=155);
  const slideThreats=players.filter(q=>q&&q.t!==team&&!q.keeper&&!q.down&&timerClear(q.stun)&&
   grounded(q)&&activeSlide(q)&&Number.isFinite(q.x)&&Number.isFinite(q.y)).map(q=>{
