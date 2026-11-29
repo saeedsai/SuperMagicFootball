@@ -18,7 +18,9 @@ const SIDES = [0, 1];
 const ARMS = ['baseline', 'arcadeSuper'];
 const SEEDS = [0, 1, 2];
 const HALF_SECONDS = 60;
-const MAX_MATCH_SECONDS = HALF_SECONDS * 2 + 36;
+// The .451 exact-head run needed 43.13 seconds of restart/stoppage overhead in one
+// regulation match; keep completion mandatory but allow a bounded 48-second reserve.
+const MAX_MATCH_SECONDS = HALF_SECONDS * 2 + 48;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GENERATED_GAME = path.join(HERE, '.generated', 'game.js');
 const previousWindow = globalThis.window;

@@ -4023,10 +4023,19 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     // Keep the settling escape as the default; close contact and a fully screened goal remain no-shot states.
     const firstTouchFinishChance=firstTouchControl&&goalDistance<=520&&nearestDefender>=72&&lanePressure===Infinity?
      finishChance*.48:0;
+    const firstTouchReturnChance=firstTouchControl&&giveAndGoReturn&&
+     Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
+     ai.passRate*tactical.pass*.24*clamp(stat(p,'passing')/70,.45,1.2):0;
     const passOptions=supportCutback?{preferredTarget:supportCutback.runner,supportRun:true,cutback:true,preferredPoint:supportCutback.target}:supportThroughBall?{preferredTarget:supportThroughBall.runner,supportRun:true,throughBall:true,preferredPoint:supportThroughBall.target}:supportGoalmouth?{preferredTarget:supportGoalmouth.runner,supportRun:true,goalmouth:true,preferredPoint:supportGoalmouth.target,...(giveAndGoRun?{giveAndGoRun}:{})}:thirdManThroughBall?.runner===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,throughBall:true,preferredPoint:thirdManThroughBall.target}:thirdManPass&&thirdManPass===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,preferredPoint:thirdManRun.target}:midfieldGiveAndGoRun?{preferredTarget:supportPassTarget,supportRun:true,giveAndGoStart:true,preferredPoint:supportRun.target,giveAndGoRun:midfieldGiveAndGoRun}:supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true}:{};
     if(unsafeSupportReceiver)passOptions.excludeTargets=[unsafeSupportReceiver];
     if(firstTouchControl&&p.cd<=0&&firstTouchFinishChance>0&&Math.random()<firstTouchFinishChance){this.shoot(p,Math.random()<ai.superRate)}
     else if(!firstTouchControl&&p.cd<=0&&nearGoal&&Math.random()<finishChance){this.shoot(p,Math.random()<ai.superRate)}
+    // A skilled CPU receiver can redirect the ball in the final 80 ms of its
+    // pressured settling touch, but only to an already-arrived, validated return runner.
+    else if(firstTouchControl&&p.cd<=0&&firstTouchReturnChance>0&&Math.random()<firstTouchReturnChance){
+     this.pass(p,false,false,{preferredTarget:giveAndGoReturn.runner,supportRun:true,
+      giveAndGoReturn:true,preferredPoint:giveAndGoReturn.target});
+    }
     else if(!firstTouchControl&&p.cd<=0&&giveAndGoReturn&&Math.random()<ai.passRate*tactical.pass*.78){
      this.pass(p,false,false,{preferredTarget:giveAndGoReturn.runner,supportRun:true,
       giveAndGoReturn:true,preferredPoint:giveAndGoReturn.target});

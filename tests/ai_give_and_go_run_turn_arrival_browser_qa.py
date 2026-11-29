@@ -11,7 +11,7 @@ js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
 SCENARIO=r"""() => {
  const app=window.SupermagicFootball,g=app?.game;
  if(!g||!Array.isArray(g.players)||!g.driveAI)throw Error('live GameEngine unavailable');
- const F={x:150,y:155,w:2260.8,h:1220},center=F.y+F.h*.5,rows=[],momentumRows=[],midfieldRows=[];
+ const F={x:150,y:155,w:2260.8,h:1220},center=F.y+F.h*.5,rows=[],momentumRows=[],midfieldRows=[],oneTouchRows=[];
  for(const team of [0,1])for(const agility of [100,1]){
   g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
   g.cpuLevel=()=>4;
@@ -108,7 +108,44 @@ SCENARIO=r"""() => {
   midfieldRows.push({team,mode:event?.mode||null,passTarget:g.ball.passTarget,expected:receiver.src.id,
    run:carrier.aiGiveAndGoRun||null,receiverX:receiver.x,receiverY:receiver.y,ballVX:g.ball.vx,ballVY:g.ball.vy,ballOwner:g.ball.owner===null,center});
  }
- return {rows,momentumRows,midfieldRows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length,
+ for(const team of [0,1])for(const scenario of ['safe','late','blocked']){
+  g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
+  g.cpuLevel=()=>4;
+  const dir=team===0?1:-1,goalX=team===0?F.x+F.w:F.x;
+  const receiver=g.players.find(p=>p.t===team&&p.i===4);
+  const runner=g.players.find(p=>p.t===team&&p.i===3);
+  const marker=g.players.find(p=>p.t===1-team&&!p.keeper&&p.i===3);
+  if(!receiver||!runner||!marker)throw Error('one-touch give-and-go players unavailable');
+  const receiverX=goalX-dir*850,runnerX=receiverX+dir*132,runnerY=center+104;
+  for(const p of g.players){
+   const active=p===receiver||p===runner||(scenario==='blocked'&&p===marker);
+   Object.assign(p,{down:!active,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,slideTimer:0,
+    shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
+    aiAssistTarget:null,aiGiveAndGoRun:null});
+   if(!active){p.x=F.x+F.w*.10;p.y=F.y+70+(p.i%5)*34;}
+  }
+  Object.assign(receiver,{x:receiverX,y:center,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,
+   firstTouchControlTimer:scenario==='late' ? .12 : .05,firstTouchPressure:1,
+   aiFirstTouchTarget:{x:receiverX+dir*25,y:center+8,expires:1.2},
+   aiFirstTouchOutletUntil:0,aiFirstTouchOutletReadTimer:0,trickCd:10,fatigue:0,breath:1});
+  Object.assign(runner,{x:runnerX,y:runnerY,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiAssistTarget:null,aiGiveAndGoRun:null,moveVX:0,moveVY:0});
+  g.clock=1;g.matchState='play';
+  runner.aiGiveAndGoRun={receiverId:receiver.src.id,target:{x:runner.x,y:runner.y},expires:g.clock+1.75};
+  if(scenario==='blocked')Object.assign(marker,{x:runner.x,y:runner.y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0});
+  Object.assign(g.ball,{owner:receiver,attacker:team,passTarget:null,x:receiver.x,y:receiver.y,z:0,
+   vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
+  const eventStart=g.events.length,originalRandom=Math.random;
+  try{Math.random=()=>.01;g.driveAI(receiver,1/60);}
+  finally{Math.random=originalRandom;}
+  const event=g.events.slice(eventStart).reverse().find(e=>e?.type==='passIntent');
+  oneTouchRows.push({team,scenario,mode:event?.mode||null,passTarget:g.ball.passTarget,
+   expected:runner.src.id,ownerIsReceiver:g.ball.owner===receiver,ownerNull:g.ball.owner===null,
+   ballVX:g.ball.vx});
+ }
+ return {rows,momentumRows,midfieldRows,oneTouchRows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length,
   teams:app.teams?.filter(t=>!['concept_demo','crown_royals_reference'].includes(t.group)).length};
 }"""
 
@@ -143,6 +180,13 @@ with sync_playwright() as pw:
    assert abs(row['ballVY']/row['ballVX'])>.3,(kind,row)
    assert direction*(row['run']['target']['x']-row['receiverX'])>=70,(kind,row)
    assert 60<=abs(row['run']['target']['y']-row['receiverY'])<=104.001,(kind,row)
+  for(const row of result['oneTouchRows']):
+   direction=1 if row['team']==0 else -1
+   if row['scenario']=='safe':
+    assert row['mode']=='giveAndGoReturn' and row['passTarget']==row['expected'] and row['ownerNull'],(kind,row)
+    assert direction*row['ballVX']>0,(kind,row)
+   else:
+    assert row['mode'] is None and row['passTarget'] is None and row['ownerIsReceiver'],(kind,row)
   for row in result['momentumRows']:
    assert row['mode']=='goalmouth' and row['passTarget']==row['expected'],(kind,row)
    assert row['run'] and row['run']['target'],(kind,row)

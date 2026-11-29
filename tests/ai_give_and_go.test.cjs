@@ -15,6 +15,42 @@ const player=(name,t,x,y,extra={})=>({
  name,t,keeper:false,x,y,stun:0,z:0,moveVX:0,moveVY:0,action:'idle',...extra
 });
 
+function prepareOneTouchReturn(ENGINE,team,{timer=.05,blocked=false,intent=true}={}){
+ const game=new ENGINE.GameEngine({halfSeconds:120});
+ game.init({home:0,away:1,mode:'quick',humans:0});
+ game.cpuLevel=()=>4;
+ const field=ENGINE.WORLD.field,dir=team===0?1:-1;
+ const goalX=team===0?field.x+field.w:field.x;
+ const receiver=game.players.find(p=>p.t===team&&p.i===4);
+ const runner=game.players.find(p=>p.t===team&&p.i===3);
+ const marker=game.players.find(p=>p.t===1-team&&!p.keeper&&p.i===3);
+ assert.ok(receiver&&runner&&marker,'one-touch scenario players must exist');
+ const center=field.y+field.h/2;
+ for(const q of game.players){
+  const active=q===receiver||q===runner||(blocked&&q===marker);
+  Object.assign(q,{down:!active,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,slideTimer:0,
+   shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
+   aiAssistTarget:null,aiGiveAndGoRun:null});
+  if(!active){q.x=field.x+field.w*.10;q.y=field.y+70+(q.i%5)*34;}
+ }
+ Object.assign(receiver,{x:goalX-dir*850,y:center,down:false,stun:0,invuln:0,z:0,
+  action:'idle',actionTimer:0,cd:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,
+  firstTouchControlTimer:timer,firstTouchPressure:1,
+  aiFirstTouchTarget:{x:goalX-dir*825,y:center+8,expires:1.2},
+  aiFirstTouchOutletUntil:0,aiFirstTouchOutletReadTimer:0,trickCd:10,fatigue:0,breath:1});
+ Object.assign(runner,{x:receiver.x+dir*132,y:center+104,down:false,stun:0,invuln:0,z:0,
+  action:'idle',actionTimer:0,cd:0,aiAssistTarget:null,aiGiveAndGoRun:null,moveVX:0,moveVY:0});
+ game.clock=1;game.matchState='play';
+ if(intent)runner.aiGiveAndGoRun={receiverId:receiver.src.id,
+  target:{x:runner.x,y:runner.y},expires:game.clock+1.75};
+ if(blocked)Object.assign(marker,{x:runner.x,y:runner.y,down:false,stun:0,invuln:0,z:0,
+  action:'idle',actionTimer:0,slideTimer:0});
+ Object.assign(game.ball,{owner:receiver,attacker:team,passTarget:null,x:receiver.x,y:receiver.y,z:0,
+  vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
+ const events=[];game.onEvent=event=>events.push(event);
+ return {game,receiver,runner,dir,events};
+}
+
 test('AI creates a bounded forward-diagonal return lane in both attacking directions',async()=>{
  const {AI}=await loadModules();
  for(const team of [0,1]){
@@ -169,6 +205,38 @@ test('engine starts the reserved return run during pass flight and keeps it afte
   assert.equal(game.ball.owner,null,'the return pass must enter the existing live ball-flight system');
   assert.equal(receiver.aiGiveAndGoRun,undefined,'the receiver must not create a nested runtime intent');
  });
+
+test('engine returns a safe give-and-go during the final first-touch beat in both directions',async()=>{
+ const {ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const {game,receiver,runner,dir,events}=prepareOneTouchReturn(ENGINE,team);
+  const originalRandom=Math.random;
+  try{Math.random=()=>.01;game.driveAI(receiver,.016);}
+  finally{Math.random=originalRandom;}
+  const event=events.slice().reverse().find(item=>item?.type==='passIntent');
+  assert.equal(event?.mode,'giveAndGoReturn','the final settling beat should permit the safe one-touch return');
+  assert.equal(game.ball.passTarget,runner.src.id,'the return pass must target the original passer');
+  assert.equal(game.ball.owner,null,'the return pass must use the existing live ball-flight system');
+  assert.ok(dir*game.ball.vx>0,'the return pass must travel forward in both directions');
+ }
+});
+
+test('one-touch give-and-go waits for the final touch and rejects blocked or missing return intents',async()=>{
+ const {ENGINE}=await loadModules();
+ const cases=[
+  {name:'early settling window',timer:.12,intent:true,blocked:false},
+  {name:'blocked return pocket',timer:.05,intent:true,blocked:true},
+  {name:'missing runtime intent',timer:.05,intent:false,blocked:false}
+ ];
+ for(const scenario of cases)for(const team of [0,1]){
+  const {game,receiver}=prepareOneTouchReturn(ENGINE,team,scenario);
+  const originalRandom=Math.random;
+  try{Math.random=()=>.01;game.driveAI(receiver,.016);}
+  finally{Math.random=originalRandom;}
+  assert.equal(game.ball.owner,receiver,scenario.name+' must retain the existing settling touch for team '+team);
+  assert.equal(game.ball.passTarget,null,scenario.name+' must not release an unsafe/early return for team '+team);
+ }
+});
 
 test('give-and-go return arrival accounts for an Agility-limited marker turn in both directions',async()=>{
  const {AI}=await loadModules();
