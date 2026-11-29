@@ -116,6 +116,41 @@ with sync_playwright() as pw:
    if row['profile']=='high':assert row['target']['y']<750,(kind,row)
    else:assert row['target']['y']>750,(kind,row)
 
+  room=page.evaluate("""() => {
+   const g=SupermagicFootball.game,rows=[],field={x:0,y:0,w:2260.8,h:1530};
+   for(const defendingTeam of [0,1]){
+    g.init({home:0,away:1,mode:'quick',humans:0});
+    const team=1-defendingTeam,dir=team===0?1:-1,carrier=g.player(team,3),runner=g.player(team,4),
+     alternate=g.player(team,5),primary=g.player(defendingTeam,3),support=g.player(defendingTeam,4),
+     extra=g.player(defendingTeam,2),unused=g.player(defendingTeam,5),x=field.x+field.w*.52,y=field.y+field.h*.5,
+     targetA={x:x+dir*350,y:y-180},targetB={x:x+dir*350,y:y+180},
+     keep=new Set([carrier,runner,alternate,primary,support,extra,unused]);
+    for(const q of g.players)if(!keep.has(q)&&!q.keeper){q.down=true;q.stun=0;q.z=0;}
+    const ready=(p,point)=>Object.assign(p,{x:point.x,y:point.y,down:false,stun:0,z:0,
+     action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,dx:0,dy:0,
+     aiAssistTarget:null,firstTouchControlTimer:0,shotImpactKnockdownPending:0,
+     shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
+    ready(carrier,{x,y});ready(runner,targetA);ready(alternate,targetB);
+    runner.src.dribbling=alternate.src.dribbling=50;runner.src.agility=alternate.src.agility=50;
+    ready(primary,{x:x+dir*55,y:y+150});
+    ready(support,{x:targetA.x+dir*50,y:targetA.y+70});
+    ready(extra,{x:targetB.x+dir*50,y:targetB.y+70});
+    ready(unused,{x:targetB.x+dir*50,y:targetB.y-70});
+    g.clock=10;g.take(carrier);
+    Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68,
+     aiFirstTouchOutletUntil:g.clock+.68,aiFirstTouchTarget:null,aiAssistTarget:null,aiGiveAndGoRun:null,
+     aiTimer:0,aiTarget:null,cd:0,trickCd:1,comboCooldown:10});
+    let picked=null;const originalPass=g.pass,originalRandom=Math.random;
+    g.pass=function(p,longPass,cross,options){picked=options?.preferredTarget?.src?.id??null;return false;};
+    try{Math.random=()=>0;g.driveAI(carrier,1/60);}
+    finally{g.pass=originalPass;Math.random=originalRandom;}
+    rows.push({defendingTeam,picked,expected:runner.src.id,alternate:alternate.src.id});
+   }
+   return {rows,teams:SupermagicFootball.teams.length,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }""")
+  assert room['teams']>=223 and room['buttons']==4,(kind,room)
+  for row in room['rows']:assert row['picked']==row['expected'] and row['picked']!=row['alternate'],(kind,row)
+
   assert not errors,(kind,errors)
   print('PASS',kind,'first-touch outlet respects outfield Agility turn-in while preserving low/neutral/away fallback on both teams',flush=True)
   print('PASS',kind,'retains possession, rejects a future-lead blocked outlet, resumes ordinary passing after expiry, mirrored sides, no JavaScript errors',flush=True)

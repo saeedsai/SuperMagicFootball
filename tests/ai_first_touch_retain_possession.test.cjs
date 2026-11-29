@@ -139,3 +139,29 @@ test('first-touch escape projects a defender turn before choosing the settling-t
   assert.deepEqual(away,low,'turning away retains the previously safe diagonal');
  }
 });
+
+test('pressured first-touch outlet prefers the receiver with an open next-touch escape lane',async()=>{
+ const ENGINE=await loadEngine(),AI=await loadAI();
+ for(const defendingTeam of [0,1]){
+  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,primary,support,field}=f;
+  const dir=carrier.t===0?1:-1,alternate=game.player(carrier.t,5);
+  const extra=game.player(defendingTeam,2),unused=game.player(defendingTeam,5);
+  const x=carrier.x,y=carrier.y,targetA={x:x+dir*350,y:y-180},targetB={x:x+dir*350,y:y+180};
+  Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68});
+  const ready=(p,point)=>Object.assign(p,{x:point.x,y:point.y,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,dx:0,dy:0,
+   aiAssistTarget:null,firstTouchControlTimer:0,shotImpactKnockdownPending:0,
+   shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
+  ready(runner,targetA);ready(alternate,targetB);
+  runner.src.dribbling=alternate.src.dribbling=50;
+  runner.src.agility=alternate.src.agility=50;
+  ready(primary,{x:x+dir*55,y:y+150});
+  ready(support,{x:targetA.x+dir*50,y:targetA.y+70});
+  ready(extra,{x:targetB.x+dir*50,y:targetB.y+70});
+  ready(unused,{x:targetB.x+dir*50,y:targetB.y-70});
+  const selected=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,
+   {xMin:field.x+24,xMax:field.x+field.w-24,yMin:field.y+24,yMax:field.y+field.h-24});
+  assert.ok(selected,JSON.stringify({defendingTeam,selected}));
+  assert.equal(selected.runner,runner,'the receiver with one clear settling-touch lane should beat the equally safe receiver screened on all three lanes for team '+carrier.t);
+ }
+});

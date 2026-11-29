@@ -2588,23 +2588,27 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
    if(!Number.isFinite(lanePressure)||lanePressure>=.10)continue;
    const segment=dx*dx+dy*dy;
    let nearest=Infinity,blocked=false;
+   const arrivalMarkers=[];
    for(const defender of laneDefenders){
     const vx=velocity(defender,'x'),vy=velocity(defender,'y');
-    let leadX=vx*arrival,leadY=vy*arrival;
+    let leadX=vx*arrival,leadY=vy*arrival,projectedVX=vx,projectedVY=vy;
     // Grounded outfield markers use the same live Agility turn as their
     // defensive outlet read. Keep keepers on the previous linear read and
     // let active slides use their separate swept-path calculation.
     if(!defender.keeper){
      const turnSeconds=Math.min(.18,arrival);
      const turned=carrierTurnAwareVelocity(defender,vx,vy,turnSeconds);
-     if(turned.x!==vx||turned.y!==vy){
+     projectedVX=Number.isFinite(turned?.x)?turned.x:vx;
+     projectedVY=Number.isFinite(turned?.y)?turned.y:vy;
+     if(projectedVX!==vx||projectedVY!==vy){
       const remaining=arrival-turnSeconds;
-      leadX=(vx+turned.x)*.5*turnSeconds+turned.x*remaining;
-      leadY=(vy+turned.y)*.5*turnSeconds+turned.y*remaining;
+      leadX=(vx+projectedVX)*.5*turnSeconds+projectedVX*remaining;
+      leadY=(vy+projectedVY)*.5*turnSeconds+projectedVY*remaining;
      }
     }
     const futureX=defender.x+clampTo(leadX,-72,72);
     const futureY=defender.y+clampTo(leadY,-72,72);
+    arrivalMarkers.push({q:defender,x:futureX,y:futureY,vx:projectedVX,vy:projectedVY});
     const gap=Math.hypot(futureX-target.x,futureY-target.y);
     nearest=Math.min(nearest,gap);
     if(gap<82){blocked=true;break;}
@@ -2616,6 +2620,50 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
    }
    if(!blocked&&slideThreats.some(slide=>slideThreatensPass(slide,target,arrival)))blocked=true;
    if(blocked)continue;
+   // A receiver who can settle into an open next-touch lane is a better
+   // pressured outlet than an equally safe target surrounded on all sides.
+   // This is a bounded tie-break only; an unpressured receiver keeps its old score.
+   const firstTouchRoomBonus=(receiverTarget,markers)=>{
+    const nearby=markers.filter(marker=>!marker.q.keeper&&
+     dir*(marker.x-receiverTarget.x)>=-28&&
+     Math.hypot(marker.x-receiverTarget.x,marker.y-receiverTarget.y)<=155);
+    if(!nearby.length)return 0;
+    const raw=runner.src?.dribbling;
+    const dribbling=raw!==null&&raw!==undefined&&String(raw).trim()!==''&&
+     Number.isFinite(Number(raw))?clampTo(Number(raw),1,100):50;
+    const blend=(dribbling-50)/50;
+    const forward=clampTo(72-blend*6,66,78),lateral=clampTo(78+blend*12,66,90);
+    const options=[
+     {x:receiverTarget.x+dir*88,y:receiverTarget.y},
+     {x:receiverTarget.x+dir*forward,y:receiverTarget.y-lateral},
+     {x:receiverTarget.x+dir*forward,y:receiverTarget.y+lateral}
+    ];
+    const projected=nearby.map(marker=>{
+     const mover={...marker.q,moveVX:marker.vx,moveVY:marker.vy};
+     const turned=carrierTurnAwareVelocity(mover,marker.vx,marker.vy,.16);
+     const nextVX=Number.isFinite(turned?.x)?turned.x:marker.vx;
+     const nextVY=Number.isFinite(turned?.y)?turned.y:marker.vy;
+     return {x:marker.x+clampTo((marker.vx+nextVX)*.08,-36,36),
+      y:marker.y+clampTo((marker.vy+nextVY)*.08,-36,36)};
+    });
+    const segmentGap=(point,start,end)=>{
+     const sx=end.x-start.x,sy=end.y-start.y,length=sx*sx+sy*sy;
+     const along=length>1e-9?clampTo(((point.x-start.x)*sx+(point.y-start.y)*sy)/length,0,1):0;
+     return Math.hypot(point.x-(start.x+sx*along),point.y-(start.y+sy*along));
+    };
+    let bestMargin=-Infinity;
+    for(const option of options){
+     const end={x:clampTo(option.x,xMin+24,xMax-24),y:clampTo(option.y,yMin+24,yMax-24)};
+     if(Math.hypot(end.x-receiverTarget.x,end.y-receiverTarget.y)<42)continue;
+     let nearestEnd=Infinity,nearestPath=Infinity;
+     for(const marker of projected){
+      nearestEnd=Math.min(nearestEnd,Math.hypot(marker.x-end.x,marker.y-end.y));
+      nearestPath=Math.min(nearestPath,segmentGap(marker,receiverTarget,end));
+     }
+     bestMargin=Math.max(bestMargin,Math.min(nearestEnd-84,nearestPath-42));
+    }
+    return bestMargin>=0?clampTo(5+bestMargin*.025,5,9):-7;
+   };
    const forwardRun=clampTo(dir*vx,-100,160);
    // Receiver control is a small tie-breaker only; spatial safety and forward value stay dominant.
    const rating=value=>{
@@ -2624,7 +2672,8 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
    };
    const controlQuality=rating(runner.src?.dribbling)*.70+rating(runner.src?.agility)*.30;
    const controlBonus=clampTo((controlQuality-50)*.20,-10,10);
-   const score=forward*.32+Math.min(nearest,300)*.50+forwardRun*.08-range*.24+controlBonus;
+   const touchRoomBonus=firstTouchRoomBonus(target,arrivalMarkers);
+   const score=forward*.32+Math.min(nearest,300)*.50+forwardRun*.08-range*.24+controlBonus+touchRoomBonus;
    if(!best||score>best.score+1e-9)best={runner,target,score};
   }
   return best?{runner:best.runner,target:best.target}:null;
