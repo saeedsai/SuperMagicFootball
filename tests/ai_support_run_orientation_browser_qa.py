@@ -77,7 +77,67 @@ with sync_playwright() as pw:
                     turnRows.push({team,dir,agility,carrier:{x,y},target:runner.aiTarget});
                 }
             }
-            return {rows,turnRows,buttons:document.querySelectorAll(
+            const momentumRows=[];
+            const momentumScenario=(team,profiles,selectedIndex=0,blockUpper=false)=>{
+                game.init({home:0,away:1,mode:'quick',humans:0});
+                const dir=team===0?1:-1,carrier=game.player(team,3),
+                    runners=profiles.map((_,index)=>game.player(team,4+index)),
+                    blocker=blockUpper?game.player(1-team,3):null;
+                const x=1280.4,y=765,active=[carrier,...runners,...(blocker?[blocker]:[])],
+                    sentinel={x:x-dir*240,y:y+220};
+                for(const p of game.players)if(!active.includes(p)){
+                    Object.assign(p,{down:true,stun:1.1,invuln:1.1,z:0,action:'idle',actionTimer:0});
+                }
+                Object.assign(carrier,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+                    face:dir,dx:0,dy:0,moveVX:0,moveVY:0,homeX:x,homeY:y,aiAssistTarget:null});
+                profiles.forEach((profile,index)=>{
+                    const p=runners[index];
+                    Object.assign(p,{x:x+dir*50,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+                        slideTimer:0,face:dir,dx:profile.dx,dy:profile.dy,
+                        moveVX:profile.vx,moveVY:profile.vy,homeX:x+dir*50,homeY:y,
+                        aiAssistTarget:null,aiGiveAndGoRun:null,aiFirstTouchTarget:null,
+                        aiTimer:1,aiTarget:{...sentinel},comboCooldown:10,magicReadyAt:10,trickCd:10});
+                    p.src={...p.src,agility:profile.agility??50};
+                });
+                if(blocker)Object.assign(blocker,{x:x+dir*160,y:y-112,down:false,stun:0,invuln:0,z:0,
+                    action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,dx:0,dy:0});
+                Object.assign(game.ball,{owner:carrier,x,y,z:0,vx:0,vy:0,vz:0,pass:false,
+                    passTarget:null,shot:null,strike:null,ordinaryShot:false});
+                game.clock=5;game.matchState='play';
+                game.driveAI(runners[selectedIndex],1/60);
+                return {team,dir,carrier:{x,y},target:runners[selectedIndex].aiTarget,
+                    expectedY:blockUpper?y+112:y, sentinel};
+            };
+            for(const team of [0,1]){
+                const dir=team===0?1:-1;
+                for(const lane of [-1,1]){
+                    momentumRows.push({...momentumScenario(team,[
+                        {vx:0,vy:lane*220,dx:0,dy:lane,agility:80},
+                        {vx:0,vy:0,dx:0,dy:0,agility:50}
+                    ]),expectedY:765+lane*112,case:'lane-'+lane});
+                }
+                momentumRows.push({...momentumScenario(team,[
+                    {vx:dir*150,vy:0,dx:dir,dy:-1,agility:1},
+                    {vx:dir*150,vy:0,dx:dir,dy:-1,agility:100}
+                ],1),expectedY:765-112,case:'agility'});
+                momentumRows.push({...momentumScenario(team,[
+                    {vx:0,vy:220,dx:0,dy:0,agility:80},
+                    {vx:0,vy:0,dx:0,dy:0,agility:50}
+                ]),expectedY:765-112,case:'neutral'});
+                momentumRows.push({...momentumScenario(team,[
+                    {vx:0,vy:220,dx:NaN,dy:Infinity,agility:80},
+                    {vx:0,vy:0,dx:0,dy:0,agility:50}
+                ]),expectedY:765-112,case:'invalid'});
+                momentumRows.push({...momentumScenario(team,[
+                    {vx:0,vy:74.9,dx:0,dy:1,agility:80},
+                    {vx:0,vy:0,dx:0,dy:0,agility:50}
+                ]),expectedY:765-112,case:'slow'});
+                momentumRows.push({...momentumScenario(team,[
+                    {vx:0,vy:220,dx:0,dy:-1,agility:80},
+                    {vx:0,vy:0,dx:0,dy:0,agility:50}
+                ],0,true),expectedY:765+112,case:'blocked-upper'});
+            }
+            return {rows,turnRows,momentumRows,buttons:document.querySelectorAll(
                 '#touchButtons button[data-act="pass"],#touchButtons button[data-act="shoot"],'+
                 '#touchButtons button[data-act="dribble"],#touchButtons button[data-act="jump"]').length};
         }""")
@@ -91,7 +151,11 @@ with sync_playwright() as pw:
             target=row['target']
             expected=row['carrier']['y']+112 if row['agility']==100 else row['carrier']['y']-112
             assert target and abs(target['y']-expected)<1e-6,(kind,row,expected)
+        for row in result['momentumRows']:
+            target=row['target']
+            assert target and abs(target['y']-row['expectedY'])<1e-6,(kind,row)
+            assert abs(target['x']-(row['carrier']['x']+row['dir']*160))<1e-6,(kind,row)
         assert not errors,(kind,errors)
-        print('PASS',kind,'goal-facing and Agility-aware support lanes in both directions; four actions unchanged',flush=True)
+        print('PASS',kind,'goal-facing, Agility-aware and momentum-aware support lanes in both directions; four actions unchanged',flush=True)
         ctx.close()
     browser.close()

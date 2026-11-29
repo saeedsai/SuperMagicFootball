@@ -787,7 +787,22 @@ function attackingSupportRun(players,team,carrier,humanControlled=null,bounds=nu
    // small tie-breaker and never rejects the only safe support runner.
    const face=Number(p.face),forwardMomentum=dir*movementVelocity(p,'x');
    const orientationPenalty=Number.isFinite(face)&&Math.abs(face)>.1&&Math.sign(face)!==dir&&forwardMomentum<110?22:0;
-   const score=pathLength+corridorPressure*105+arrivalPressure*65+teammateCrowding*52+homeLanePenalty+orientationPenalty;
+   // Prefer a runner already carrying speed into this receiving pocket. Use the
+   // same Agility-limited turn as the live movement model, but keep this a small
+   // tie-break after defender pressure and teammate crowding have been scored.
+   let momentumProgress=0;
+   const runnerVX=p.moveVX,runnerVY=p.moveVY;
+   const inputX=Number.isFinite(p.dx)?p.dx:0,inputY=Number.isFinite(p.dy)?p.dy:0;
+   const inputLength=Math.hypot(inputX,inputY),runnerSpeed=Math.hypot(runnerVX,runnerVY);
+   if(Number.isFinite(runnerVX)&&Number.isFinite(runnerVY)&&runnerSpeed>=75&&inputLength>=.15){
+    const turned=carrierTurnAwareVelocity(p,runnerVX,runnerVY,.12);
+    const leadX=clampTo((runnerVX+turned.x)*.06,-24,24);
+    const leadY=clampTo((runnerVY+turned.y)*.06,-24,24);
+    const remainingPath=Math.hypot(target.x-(p.x+leadX),target.y-(p.y+leadY));
+    momentumProgress=clampTo(pathLength-remainingPath,-18,18);
+   }
+   const score=pathLength+corridorPressure*105+arrivalPressure*65+teammateCrowding*52+
+    homeLanePenalty+orientationPenalty-momentumProgress;
    if(!best||score<best.score-1e-9)best={runner:p,target,score};
   }
  }

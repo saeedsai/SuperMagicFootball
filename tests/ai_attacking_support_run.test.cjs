@@ -134,3 +134,67 @@ test('neutral and invalid defender input preserve linear support-run threat proj
   assert.equal(neutral?.target.y,188,'linear momentum still identifies the lower-lane threat for team '+team);
  }
 });
+
+
+test('support-run selection follows a runner already moving into either receiving lane in both directions',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrier=player('carrier',team,team===0?400:600,300);
+  for(const lane of [-1,1]){
+   const moving=player('moving-'+lane,team,carrier.x+dir*50,300,{
+    face:dir,moveVX:0,moveVY:lane*220,dx:0,dy:lane,src:{agility:80}
+   });
+   const stationary=player('stationary-'+lane,team,carrier.x+dir*50,300,{
+    face:dir,moveVX:0,moveVY:0,dx:0,dy:0
+   });
+   const result=AI.attackingSupportRun([carrier,moving,stationary],team,carrier,null,bounds);
+   assert.equal(result?.runner,moving,'team '+team+' lane '+lane+' should favor the runner already moving into its pocket');
+   assert.equal(result.target.y,300+lane*112,'the selected lane must follow live runner momentum');
+  }
+ }
+});
+
+test('support-run momentum uses Agility turn-in but cannot overrule a screened lane',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrier=player('carrier',team,team===0?400:600,300);
+  const low=player('low-agility',team,carrier.x+dir*50,300,{
+   face:dir,moveVX:dir*150,moveVY:0,dx:dir,dy:-1,src:{agility:1}
+  });
+  const high=player('high-agility',team,carrier.x+dir*50,300,{
+   face:dir,moveVX:dir*150,moveVY:0,dx:dir,dy:-1,src:{agility:100}
+  });
+  const agile=AI.attackingSupportRun([carrier,low,high],team,carrier,null,bounds);
+  assert.equal(agile?.runner,high,'the higher-Agility runner turns farther into the same diagonal pocket');
+  assert.equal(agile.target.y,188);
+
+  const moving=player('moving-up',team,carrier.x+dir*50,300,{
+   face:dir,moveVX:0,moveVY:-220,dx:0,dy:-1,src:{agility:80}
+  });
+  const marker=player('marker',1-team,carrier.x+dir*160,188,{moveVX:0,moveVY:0});
+  const screened=AI.attackingSupportRun([carrier,moving,marker],team,carrier,null,bounds);
+  assert.equal(screened?.target.y,412,'defender arrival pressure must outweigh the bounded momentum tie-break');
+ }
+});
+
+test('support-run momentum preserves the exact previous ordering for neutral, invalid, slow and incomplete movement',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrier=player('carrier',team,team===0?400:600,300);
+  const baselineRunner=player('first',team,carrier.x+dir*50,300,{face:dir});
+  const baselineMate=player('second',team,carrier.x+dir*50,300,{face:dir});
+  const baseline=AI.attackingSupportRun([carrier,baselineRunner,baselineMate],team,carrier,null,bounds);
+  for(const extra of [
+   {moveVX:0,moveVY:220,dx:0,dy:0},
+   {moveVX:0,moveVY:220,dx:NaN,dy:Infinity},
+   {moveVX:0,moveVY:74.9,dx:0,dy:1},
+   {moveVX:0,moveVY:NaN,dx:0,dy:1}
+  ]){
+   const first=player('first',team,carrier.x+dir*50,300,{face:dir,...extra});
+   const second=player('second',team,carrier.x+dir*50,300,{face:dir});
+   const result=AI.attackingSupportRun([carrier,first,second],team,carrier,null,bounds);
+   assert.equal(result?.runner,first,'fallback must retain stable input ordering for team '+team);
+   assert.deepEqual(result?.target,baseline?.target,'fallback must retain the previous lane for team '+team);
+  }
+ }
+});
