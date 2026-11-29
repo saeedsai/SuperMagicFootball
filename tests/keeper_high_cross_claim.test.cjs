@@ -40,7 +40,7 @@ test('high-cross claim rejects stale, owned, low, rising, shot and delayed-colle
  const {AI,ENGINE}=await loadModules(),f=fixture(ENGINE,0);
  const invalid=[
   {age:2.5},{owner:{t:0}},{pass:false},{passTeam:0},{attacker:0},{lastTouchTeam:0},
-  {passTarget:null},{z:18},{z:180},{vz:180},{vz:-340},{shot:{behavior:'normal'}},
+  {z:18},{z:180},{vz:180},{vz:-340},{shot:{behavior:'normal'}},
   {strike:{kind:'normal'}},{ordinaryShot:true},{canCollect:1},{canCollect:NaN}
  ];
  for(const patch of invalid)

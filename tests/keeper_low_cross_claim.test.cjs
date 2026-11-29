@@ -39,7 +39,7 @@ test('low-cross claim rejects stale, owned, high, wrong-team and non-approaching
  const {AI,ENGINE}=await loadModules(),f=fixture(ENGINE,0);
  const invalid=[
   {age:1.9},{owner:{t:0}},{pass:false},{passTeam:0},{attacker:0},{lastTouchTeam:0},
-  {passTarget:null},{z:28},{z:35},{z:-1},{vz:110},{vx:f.dir*320},{vx:-f.dir*90},
+  {z:28},{z:35},{z:-1},{vz:110},{vx:f.dir*320},{vx:-f.dir*90},
   {x:f.ownGoalX+f.dir*60},{y:f.bounds.yMin-180},{shot:{behavior:'normal'}},
   {strike:{kind:'normal'}},{ordinaryShot:true}
  ];
@@ -123,5 +123,62 @@ test('driveAI sends the keeper to a safe low cross and returns to its line after
    JSON.stringify({team,claim,returnTarget:keeper.aiTarget}));
   assert.ok(team===0?keeper.moveVX<0:keeper.moveVX>0,
    'keeper must begin returning to its goal line');
+ }
+});
+
+
+test('CPU keeper claims an unassigned low cross only inside a conservative goal-side envelope',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(ENGINE,team),ball={...f.ball,passTarget:null};
+  const point=AI.keeperLowCrossClaimTarget(f.keeper,ball,[f.keeper],f.bounds);
+  assert.ok(point,JSON.stringify({team,point,ball}));
+  assert.ok(Math.abs(point.x-f.target.x)<1&&Math.abs(point.y-f.target.y)<1,
+   'unassigned low cross must use the existing goal-side intercept plane');
+  const opponent=player('unassigned-low-opponent-'+team,1-team,point.x,point.y);
+  assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,ball,[f.keeper,opponent],f.bounds),null,
+   'an active opponent at the intercept must win');
+  const teammate=player('unassigned-low-teammate-'+team,team,point.x,point.y);
+  assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,ball,[f.keeper,teammate],f.bounds),null,
+   'an active teammate at the intercept must own the ball');
+  const unavailable=player('unassigned-low-unavailable-'+team,1-team,point.x,point.y,
+   {down:true,stun:1,action:'shotDown'});
+  assert.ok(AI.keeperLowCrossClaimTarget(f.keeper,ball,[f.keeper,unavailable],f.bounds),
+   'a downed opponent must not suppress the claim');
+  const outsideDepth={...ball,x:ball.x+f.dir*40};
+  assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,outsideDepth,[f.keeper],f.bounds),null,
+   'unassigned low claims must stay within 230 units of the goal line');
+  const outsideMouth={...ball,y:ENGINE.WORLD.goalTop-150,vy:0};
+  assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,outsideMouth,[f.keeper],f.bounds),null,
+   'unassigned low claims must stay within the tighter goalmouth margin');
+ }
+});
+
+test('driveAI sends the CPU goalkeeper toward an unassigned low cross on both goal sides',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const game=new ENGINE.GameEngine({halfSeconds:120});
+  game.init({home:0,away:1,mode:'quick',humans:0});game.weather='Clear';
+  const field=ENGINE.WORLD.field,bounds={xMin:field.x+24,xMax:field.x+field.w-24,
+   yMin:field.y+24,yMax:field.y+field.h-24};
+  const dir=team===0?1:-1,ownGoalX=dir===1?bounds.xMin:bounds.xMax;
+  const goalY=(ENGINE.WORLD.goalTop+ENGINE.WORLD.goalBottom)/2;
+  const target={x:ownGoalX+dir*56,y:goalY+42},keeper=game.player(team,0);
+  for(const q of game.players)if(q!==keeper){q.down=true;q.stun=1;q.action='shotDown';q.actionTimer=0;}
+  Object.assign(keeper,{x:ownGoalX+dir*30,y:goalY,z:0,stun:0,down:false,
+   action:'idle',actionTimer:0,diveCooldown:0,aiTimer:0,aiTarget:null,
+   aiKeeperClaimTargetActive:false,aiParryReboundTarget:false,keeperHold:0,moveVX:0,moveVY:0});
+  Object.assign(game.ball,{owner:null,attacker:1-team,lastTouchTeam:1-team,passTeam:1-team,
+   pass:true,passTarget:null,x:ownGoalX+dir*200,y:target.y-45*.45,z:0,
+   vx:-dir*320,vy:45,vz:0,age:.18,canCollect:0,shot:null,strike:null,ordinaryShot:false});
+  game.clock=.2;
+  const expected=AI.keeperLowCrossClaimTarget(keeper,game.ball,game.players,bounds);
+  assert.ok(expected,JSON.stringify({team,expected,ball:game.ball}));
+  game.driveAI(keeper,.016);
+  assert.equal(keeper.aiKeeperClaimTargetActive,true,'unassigned low cross should activate the claim');
+  assert.ok(keeper.aiTarget&&Math.abs(keeper.aiTarget.x-expected.x)<1&&
+   Math.abs(keeper.aiTarget.y-expected.y)<1,JSON.stringify({team,target:keeper.aiTarget,expected}));
+  assert.ok(dir*keeper.moveVX>0,'keeper should step off the goal line toward the low cross');
+  assert.equal(game.ball.owner,null,'claim movement must not transfer possession before physical contact');
  }
 });
