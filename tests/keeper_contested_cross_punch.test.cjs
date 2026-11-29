@@ -77,7 +77,7 @@ test('keeper skill and a second arriving attacker change the punch decision with
 test('high-cross punch decision rejects shots, low passes, stale, owned, rising and unavailable keeper states',async()=>{
  const {AI,ENGINE}=await loadModules(),f=fixture(ENGINE,0);
  const invalid=[{owner:{t:0}},{pass:false},{passTeam:0},{attacker:0},{lastTouchTeam:0},
-  {passTarget:null},{z:25},{vz:80},{vz:-400},{age:2.5},{canCollect:.2},
+  {z:25},{vz:80},{vz:-400},{age:2.5},{canCollect:.2},
   {shot:{behavior:'normal'}},{strike:{kind:'normal'}},{ordinaryShot:true}];
  for(const patch of invalid)
   assert.equal(AI.keeperHighCrossPunchDecision(f.keeper,{...f.ball,...patch},f.players),null);
@@ -85,6 +85,23 @@ test('high-cross punch decision rejects shots, low passes, stale, owned, rising 
   {diveIntentPending:true},{action:'keeperRecover'}])
   assert.equal(AI.keeperHighCrossPunchDecision({...f.keeper,...patch},f.ball,f.players),null);
 });
+test('unassigned high crosses use the same crowded punch safety without inventing a receiver',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(ENGINE,team);
+  f.ball.passTarget=null;
+  f.receiver.x=f.ball.x+f.dir*90;
+  f.receiver.moveVX=-f.dir*300;
+  const decision=AI.keeperHighCrossPunchDecision(f.keeper,f.ball,f.players);
+  assert.ok(decision,JSON.stringify({team,unassigned:true,decision}));
+  assert.equal(AI.keeperHighCrossPunchDecision(f.keeper,f.ball,[f.keeper]),null,
+   'an unassigned clean cross must remain catchable');
+  const unavailable={...f.receiver,down:true};
+  assert.equal(AI.keeperHighCrossPunchDecision(f.keeper,f.ball,[f.keeper,unavailable]),null,
+   'an unavailable opponent must not force a punch');
+ }
+});
+
 test('an already-airborne opponent contests only when its projected body overlaps the descending cross',async()=>{
  const {AI,ENGINE}=await loadModules();
  for(const team of [0,1]){
@@ -175,9 +192,9 @@ test('low-altitude live jump pressure follows current vertical momentum instead 
  }
 });
 
-test('real engine punches a contested cross away from either goal and shows the punch response',async()=>{
+test('real engine punches targeted and unassigned contested crosses away from either goal',async()=>{
  const {ENGINE}=await loadModules();
- for(const team of [0,1]){
+ for(const assigned of [true,false])for(const team of [0,1]){
   const game=new ENGINE.GameEngine({halfSeconds:120});
   game.init({home:0,away:1,mode:'quick',humans:0});game.weather='Clear';
   const field=ENGINE.WORLD.field,dir=team===0?1:-1;
@@ -191,11 +208,11 @@ test('real engine punches a contested cross away from either goal and shows the 
   Object.assign(receiver,{x:ballX+dir*90,y:ballY,z:0,stun:0,down:false,action:'idle',
    actionTimer:0,slideTimer:0,moveVX:-dir*300,moveVY:0});
   Object.assign(game.ball,{owner:null,attacker:1-team,lastTouchTeam:1-team,passTeam:1-team,
-   pass:true,passTarget:receiver.src.id,x:ballX,y:ballY,z:70,vx:-dir*30,vy:0,vz:-20,
+   pass:true,passTarget:assigned?receiver.src.id:null,x:ballX,y:ballY,z:70,vx:-dir*30,vy:0,vz:-20,
    age:.25,canCollect:0,shot:null,strike:null,ordinaryShot:false,power:0,trail:[]});
   game.updateBall(.016);
   const punches=game.events.filter(event=>event.type==='keeperPunch');
-  assert.equal(punches.length,1,JSON.stringify({team,punches,ball:game.ball}));
+  assert.equal(punches.length,1,JSON.stringify({team,assigned,punches,ball:game.ball}));
   assert.equal(game.ball.owner,null);assert.equal(game.ball.pass,false);
   assert.equal(game.ball.lastTouchTeam,team);assert.equal(game.ball.attacker,team);
   assert.ok(dir*game.ball.vx>0);assert.ok(game.ball.vz>0);

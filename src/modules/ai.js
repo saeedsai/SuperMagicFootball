@@ -3165,7 +3165,7 @@ function keeperHighCrossPunchDecision(keeper,ball,players){
   !Array.isArray(players)||!players.includes(keeper)||
   !ball||ball.owner||ball.pass!==true||ball.passTeam!==1-keeper.t||
   ball.attacker!==1-keeper.t||ball.lastTouchTeam!==1-keeper.t||
-  ball.shot||ball.strike||ball.ordinaryShot||ball.passTarget==null||
+  ball.shot||ball.strike||ball.ordinaryShot||
   ![ball.x,ball.y,ball.z,ball.vx,ball.vy,ball.vz,ball.age].every(Number.isFinite)||
   ball.age<0||ball.age>2.4||ball.z<38||ball.z>150||ball.vz>35||ball.vz< -340||
   (ball.canCollect!=null&&(!Number.isFinite(Number(ball.canCollect))||Number(ball.canCollect)>.03)))return null;
