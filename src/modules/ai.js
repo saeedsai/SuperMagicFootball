@@ -1469,9 +1469,14 @@ function attackingGiveAndGoRun(players,team,passer,receiver,bounds){
     !Number.isFinite(intent.expires)||nowValue>intent.expires)continue;
    const laneGap=Math.hypot(runner.x-intent.target.x,runner.y-intent.target.y);
    if(laneGap>112)continue;
+   // Lead the returning runner through its bounded live turn, not its stale
+   // straight-line velocity. The 80 ms average preserves the old ±18-unit cap;
+   // neutral, invalid and slow input is an exact linear fallback.
+   const runnerVX=velocity(runner,'x'),runnerVY=velocity(runner,'y');
+   const turnedRunner=carrierTurnAwareVelocity(runner,runnerVX,runnerVY,.08);
    const target={
-    x:clampTo(runner.x+clampTo(velocity(runner,'x')*.08,-18,18),xMin+20,xMax-20),
-    y:clampTo(runner.y+clampTo(velocity(runner,'y')*.08,-18,18),yMin+20,yMax-20)
+    x:clampTo(runner.x+clampTo((runnerVX+turnedRunner.x)*.04,-18,18),xMin+20,xMax-20),
+    y:clampTo(runner.y+clampTo((runnerVY+turnedRunner.y)*.04,-18,18),yMin+20,yMax-20)
    };
    const forward=(target.x-carrier.x)*dir,range=Math.hypot(target.x-carrier.x,target.y-carrier.y);
    if(forward<48||forward>360||range<76||range>350)continue;

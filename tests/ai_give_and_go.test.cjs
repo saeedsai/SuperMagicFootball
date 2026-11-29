@@ -248,3 +248,40 @@ test('give-and-go return run prefers the passer momentum lane only when both poc
   assert.equal(safe?.target.y,404,'an occupied upper pocket must override upward momentum for team '+team);
  }
 });
+
+ 
+test('give-and-go return pass leads through the returning runner Agility-limited turn',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1;
+  const carrier=player('carrier-'+team,team,team===0?760:240,300);
+  carrier.src={id:'carrier-'+team};
+  const makeRunner=agility=>{
+   const runner=player('runner-'+team,team,carrier.x+dir*132,404,{
+    moveVX:dir*180,moveVY:0,dx:0,dy:1
+   });
+   runner.src={id:'runner-'+team,agility};
+   runner.aiGiveAndGoRun={receiverId:carrier.src.id,
+    target:{x:runner.x,y:runner.y},expires:2};
+   return runner;
+  };
+  const highRunner=makeRunner(100),lowRunner=makeRunner(1);
+  const high=AI.attackingGiveAndGoReturnPass([carrier,highRunner],team,carrier,bounds,1);
+  const low=AI.attackingGiveAndGoReturnPass([carrier,lowRunner],team,carrier,bounds,1);
+  assert.equal(high?.runner,highRunner,'high-Agility runner remains eligible for team '+team);
+  assert.equal(low?.runner,lowRunner,'low-Agility runner remains eligible for team '+team);
+  assert.ok(high.target.y>low.target.y+3,
+   'high Agility leads farther into the live turn for team '+team);
+  assert.ok(dir*(high.target.x-highRunner.x)<dir*(low.target.x-lowRunner.x),
+   'high Agility gives up less stale forward momentum for team '+team);
+  highRunner.dx=0;highRunner.dy=0;
+  const neutral=AI.attackingGiveAndGoReturnPass([carrier,highRunner],team,carrier,bounds,1);
+  assert.ok(Math.abs(neutral.target.x-(highRunner.x+dir*14.4))<1e-9);
+  assert.equal(neutral.target.y,highRunner.y,
+   'neutral input preserves the previous straight-line lead for team '+team);
+  highRunner.dx=NaN;highRunner.dy=Infinity;
+  const invalid=AI.attackingGiveAndGoReturnPass([carrier,highRunner],team,carrier,bounds,1);
+  assert.deepEqual(invalid.target,neutral.target,
+   'invalid input preserves the exact previous lead for team '+team);
+ }
+});
