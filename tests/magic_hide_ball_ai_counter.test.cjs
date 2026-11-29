@@ -127,10 +127,10 @@ test('Rookie reaction stays too slow; no instant counter or hidden-position know
   assert.equal(game.pokes,0);
  }
 });
-test('Only the nearest, grounded, facing defender can react inside the PASS-poke cone',()=>{
+test('AI PASS-poke response requires the nearest counter-capable grounded facing defender',()=>{
  const cases=[
   {name:'outside counter range',setup:f=>{f.defender.x=f.carrier.x+71;}},
-  {name:'not nearest',setup:f=>{f.other.x=f.carrier.x+20;f.other.y=f.carrier.y;}},
+  {name:'not nearest',setup:f=>{f.other.x=f.carrier.x+(f.carrier.t===0?-20:20);f.other.y=f.carrier.y;}},
   {name:'facing away',setup:f=>{f.defender.face=f.defender.t===0?1:-1;f.defender.dx=f.defender.face;}},
   {name:'airborne',setup:f=>{f.defender.z=22;}},
   {name:'active slide',setup:f=>{f.defender.action='slide';f.defender.actionTimer=.2;}},
