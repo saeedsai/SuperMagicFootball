@@ -745,6 +745,19 @@ function attackingSupportRun(players,team,carrier,humanControlled=null,bounds=nu
   const along=length>0?clampTo(((point.x-start.x)*dx+(point.y-start.y)*dy)/length,0,1):0;
   return Math.hypot(point.x-(start.x+dx*along),point.y-(start.y+dy*along));
  };
+ const passerMotion=Number.isFinite(passer.moveVX)&&Number.isFinite(passer.moveVY)?
+  {x:passer.moveVX,y:passer.moveVY}:
+  Number.isFinite(passer.vx)&&Number.isFinite(passer.vy)?{x:passer.vx,y:passer.vy}:null;
+ const inputX=Number.isFinite(passer.dx)?passer.dx:NaN;
+ const inputY=Number.isFinite(passer.dy)?passer.dy:NaN;
+ const inputLength=Math.hypot(inputX,inputY);
+ let passerMomentum=null;
+ if(passerMotion&&Math.hypot(passerMotion.x,passerMotion.y)>=75&&inputLength>=.15){
+  const turned=carrierTurnAwareVelocity(passer,passerMotion.x,passerMotion.y,.12);
+  const x=(passerMotion.x+turned.x)*.5,y=(passerMotion.y+turned.y)*.5;
+  const speed=Math.hypot(x,y);
+  if(Number.isFinite(speed)&&speed>=75)passerMomentum={x,y,speed,weight:clampTo(speed*.06,0,18)};
+ }
  let best=null;
  for(const p of candidates){
   for(const side of [-1,1]){
@@ -1406,7 +1419,12 @@ function attackingGiveAndGoRun(players,team,passer,receiver,bounds){
    if(gap<112)teammateCrowding+=(112-gap)/112;
   }
   if(blocked)continue;
-  const score=runDistance+pressure*115+teammateCrowding*60+Math.abs(targetY-passer.y)*.04;
+  const routeX=(target.x-passer.x)/runDistance,routeY=(target.y-passer.y)/runDistance;
+  const momentumAlignment=passerMomentum?
+   clampTo((passerMomentum.x*routeX+passerMomentum.y*routeY)/passerMomentum.speed,-1,1):0;
+  const momentumBonus=passerMomentum?passerMomentum.weight*momentumAlignment:0;
+  // Prefer the already-moving diagonal only after both lanes pass every safety gate.
+  const score=runDistance+pressure*115+teammateCrowding*60+Math.abs(targetY-passer.y)*.04-momentumBonus;
   if(!best||score<best.score-1e-9)best={target,score};
  }
  return best?{target:best.target}:null;

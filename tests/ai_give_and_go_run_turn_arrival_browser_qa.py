@@ -11,7 +11,7 @@ js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
 SCENARIO=r"""() => {
  const app=window.SupermagicFootball,g=app?.game;
  if(!g||!Array.isArray(g.players)||!g.driveAI)throw Error('live GameEngine unavailable');
- const F={x:150,y:155,w:2260.8,h:1220},center=F.y+F.h*.5,rows=[];
+ const F={x:150,y:155,w:2260.8,h:1220},center=F.y+F.h*.5,rows=[],momentumRows=[];
  for(const team of [0,1])for(const agility of [100,1]){
   g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
   g.cpuLevel=()=>4;
@@ -49,6 +49,36 @@ SCENARIO=r"""() => {
   rows.push({team,agility,mode:event?.mode||null,passTarget:g.ball.passTarget,
    expected:receiver.src.id,run:carrier.aiGiveAndGoRun||null,center});
  }
+
+ for(const team of [0,1])for(const momentum of [-1,1]){
+  g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
+  g.cpuLevel=()=>4;
+  const dir=team===0?1:-1,goalX=team===0?F.x+F.w:F.x;
+  const carrier=g.players.find(p=>p.t===team&&p.i===3);
+  const receiver=g.players.find(p=>p.t===team&&p.i===4);
+  if(!carrier||!receiver)throw Error('momentum give-and-go players unavailable');
+  for(const p of g.players)if(p!==carrier&&p!==receiver){
+   Object.assign(p,{down:true,stun:0,z:0,action:'idle',actionTimer:0,slideTimer:0,
+    moveVX:0,moveVY:0,aiAssistTarget:null});
+  }
+  Object.assign(carrier,{x:goalX-dir*620,y:center,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,
+   trickCd:10,breath:1,firstTouchControlTimer:0,firstTouchOutletUntil:0,
+   firstTouchOutletReadTimer:0,dx:0,dy:momentum,face:dir,moveVX:0,moveVY:momentum*180});
+  carrier.src={...(carrier.src||{}),shootAccuracy:1,shootPower:1};
+  Object.assign(receiver,{x:goalX-dir*410,y:center,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiAssistTarget:null,moveVX:0,moveVY:0,dx:0,dy:0});
+  Object.assign(g.ball,{owner:carrier,x:carrier.x,y:carrier.y,z:0,vx:0,vy:0,vz:0,
+   pass:false,passTeam:null,passTarget:null,attacker:team,lastTouchTeam:team,
+   shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
+  g.clock=1;g.matchState='play';
+  const eventStart=g.events.length,originalRandom=Math.random;let calls=0;
+  try{Math.random=()=>calls++===0?.99:.01;g.driveAI(carrier,1/60);}
+  finally{Math.random=originalRandom;}
+  const event=g.events.slice(eventStart).reverse().find(e=>e?.type==='passIntent');
+  momentumRows.push({team,momentum,mode:event?.mode||null,passTarget:g.ball.passTarget,
+   expected:receiver.src.id,run:carrier.aiGiveAndGoRun||null,center});
+ }
  return {rows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length,
   teams:app.teams?.length};
 }"""
@@ -74,6 +104,11 @@ with sync_playwright() as pw:
    assert row['mode']=='goalmouth' and row['passTarget']==row['expected'],(kind,row)
    assert row['run'] and row['run']['target'],(kind,row)
    expectedY=row['center']+104 if row['agility']==100 else row['center']-104
+   assert abs(row['run']['target']['y']-expectedY)<1e-6,(kind,row,expectedY)
+  for row in result['momentumRows']:
+   assert row['mode']=='goalmouth' and row['passTarget']==row['expected'],(kind,row)
+   assert row['run'] and row['run']['target'],(kind,row)
+   expectedY=row['center']+row['momentum']*104
    assert abs(row['run']['target']['y']-expectedY)<1e-6,(kind,row,expectedY)
   assert not errors,(kind,errors)
   results.append({'profile':kind,**result,'pageErrors':errors})

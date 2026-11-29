@@ -221,3 +221,30 @@ test('give-and-go return run uses defender Agility to reject only the lane they 
   assert.deepEqual(invalid,neutral,'invalid steering retains the exact linear fallback for team '+team);
  }
 });
+
+ 
+test('give-and-go return run prefers the passer momentum lane only when both pockets are safe',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1;
+  const passer=player('passer-'+team,team,team===0?620:380,300);
+  const receiver=player('receiver-'+team,team,passer.x+dir*160,300);
+  passer.moveVX=0;passer.moveVY=-180;passer.dx=0;passer.dy=-1;
+  const upper=AI.attackingGiveAndGoRun([passer,receiver],team,passer,receiver,bounds);
+  assert.equal(upper?.target.y,196,'upward 2D momentum should favor the upper return lane for team '+team);
+  passer.moveVY=180;passer.dy=1;
+  const lower=AI.attackingGiveAndGoRun([passer,receiver],team,passer,receiver,bounds);
+  assert.equal(lower?.target.y,404,'downward 2D momentum should favor the lower return lane for team '+team);
+  passer.moveVY=40;
+  const slow=AI.attackingGiveAndGoRun([passer,receiver],team,passer,receiver,bounds);
+  assert.equal(slow?.target.y,196,'sub-threshold movement keeps the existing side order for team '+team);
+  passer.moveVY=180;passer.dx=NaN;passer.dy=Infinity;
+  const invalid=AI.attackingGiveAndGoRun([passer,receiver],team,passer,receiver,bounds);
+  assert.equal(invalid?.target.y,196,'invalid direction keeps the existing side order for team '+team);
+  passer.moveVY=-180;passer.dx=0;passer.dy=-1;
+  const targetX=receiver.x+dir*132;
+  const blocker=player('upper-blocker-'+team,1-team,targetX-dir*66,248);
+  const safe=AI.attackingGiveAndGoRun([passer,receiver,blocker],team,passer,receiver,bounds);
+  assert.equal(safe?.target.y,404,'an occupied upper pocket must override upward momentum for team '+team);
+ }
+});
