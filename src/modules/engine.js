@@ -1887,7 +1887,14 @@ class GameEngine{
   }
   if(p.aiMaceSweepThreat!==threat){p.aiMaceSweepThreat=threat;p.aiMaceSweepReaction=Math.max(0,Number(reactionSeconds)||0);}
   p.aiMaceSweepReaction=Math.max(0,(p.aiMaceSweepReaction||0)-Math.max(0,dt||0));
-  if(p.aiMaceSweepReaction<=1e-9){p.aiMaceSweepReaction=Infinity;return this.jump(p);}
+  if(p.aiMaceSweepReaction<=1e-9){
+   p.aiMaceSweepReaction=Infinity;
+   // At close range the existing SHOOT-slide is a stronger, still readable
+   // counter than jumping in place. Keep difficulty timing and JUMP fallback.
+   const closeGap=Math.hypot(threat.x-p.x,threat.y-p.y);
+   if(closeGap<=64&&p.cd<=0&&this.tackle(p,true))return true;
+   return this.jump(p);
+  }
   return false;
  }
 

@@ -60,6 +60,35 @@ test('AI reacts to the targeted Mace Sweep warning according to existing difficu
  }
 });
 
+test('close ready CPU defenders counter Mace Sweep with the existing SHOOT-slide after difficulty reaction',()=>{
+ for(const side of [0,1])for(const fps of [30,60,120]){
+  const face=side===0?1:-1,state=setup(side,{x:1100+face*48,y:620});
+  let slides=0;state.game.tackle=(player,slide)=>{
+   assert.equal(player,state.cpu);assert.equal(slide,true);slides++;
+   player.action='slide';player.actionTimer=.48;player.cd=.68;return true;
+  };
+  let remaining=.24,frames=0;
+  while(remaining>1e-9&&frames<fps&&state.cpu.action!=='slide'){
+   react.call(state.game,state.cpu,1/fps,.09);remaining=Math.max(0,remaining-1/fps);frames++;
+  }
+  assert.equal(slides,1);assert.equal(state.cpu.action,'slide');assert.equal(state.cpu.actionTimer,.48);
+  assert.equal(state.jumps(),0);assert.ok(remaining>0);
+  assert.equal(resolve.call(state.game,state.defender),false);
+  const outcome=state.events.at(-1);assert.equal(outcome?.countered,true);
+  assert.equal(outcome?.counter,'slide');assert.equal(state.game.ball.owner,state.cpu);assert.equal(state.cpu.stun,0);
+ }
+});
+
+test('Mace Sweep keeps JUMP outside close-slide range, on cooldown or after failed slide dispatch',()=>{
+ for(const side of [0,1]){const face=side===0?1:-1;
+  for(const patch of [{x:1100+face*65,y:620,cd:0},{x:1100+face*48,y:620,cd:.2}]){
+   const state=setup(side,patch);let slides=0;state.game.tackle=()=>{slides++;return true;};
+   assert.equal(react.call(state.game,state.cpu,.1,.09),true);assert.equal(slides,0);assert.equal(state.jumps(),1);
+  }
+  const failed=setup(side,{x:1100+face*48,y:620});let slides=0;failed.game.tackle=()=>{slides++;return false;};
+  assert.equal(react.call(failed.game,failed.cpu,.1,.09),true);assert.equal(slides,1);assert.equal(failed.jumps(),1);
+ }
+});
 test('Mace reaction only applies to the named target; existing jump, dash, and slide evade without another response',()=>{
  const noThreat=setup();noThreat.game.players[0].maceSweepPending=null;
  assert.equal(react.call(noThreat.game,noThreat.cpu,.02,.09),false);

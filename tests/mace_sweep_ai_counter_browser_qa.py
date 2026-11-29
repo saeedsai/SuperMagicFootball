@@ -39,6 +39,25 @@ with sync_playwright() as pw:
   assert result['frames']<=15 and result['warning']>0,(label,'CPU response exceeded .24s tell',result)
   assert result['actionButtons']==4,(label,'four-button grammar changed',result)
   assert not errors,(label,errors)
+  slide_result=page.evaluate('''() => {
+   const g=SupermagicFootball.game,rows=[];
+   for(const side of [0,1]){
+    g.init({home:0,away:9,humans:0,mode:'quick'});g.matchState='paused';g.events.length=0;
+    const dir=side===0?1:-1,caster=g.player(side,2),target=g.player(1-side,2);
+    if(!caster||!target)throw Error('Missing close Mace Sweep slide fixture players');
+    Object.assign(caster,{x:1100,y:620,face:dir,z:0,stun:0,action:'defenceSuper',actionTimer:.24,maceSweepPending:{remaining:.24,target}});
+    caster.src={...caster.src,role:'DF',dribbling:55,superAbility:{type:'defence',id:'maceSweep',level:2}};
+    Object.assign(target,{x:1100+dir*48,y:620,face:-dir,dx:0,dy:0,moveVX:0,moveVY:0,z:0,vz:0,stun:0,invuln:0,cd:0,dashTimer:0,down:false,action:'run',actionTimer:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
+    target.src={...target.src,defence:40};g.players=[caster,target];g.ball.owner=target;g.ball.x=target.x;g.ball.y=target.y;g.ball.z=0;g.ball.vx=0;g.ball.vy=0;g.ball.vz=0;
+    const reacted=g.reactToMaceSweep(target,.1,.09),slide=target.action==='slide'&&target.actionTimer>0;
+    const resolved=g.resolveMaceSweep(caster),outcome=g.events.filter(event=>event.type==='maceSweepResolved').at(-1);
+    if(!reacted||!slide||resolved||!outcome?.countered||outcome.counter!=='slide'||g.ball.owner!==target||target.stun!==0)
+     throw Error('Close CPU did not use the existing SHOOT-slide counter '+JSON.stringify({side,reacted,slide,resolved,outcome,action:target.action,cd:target.cd}));
+    rows.push({side,reacted,slide,resolved,counter:outcome.counter,ballRetained:g.ball.owner===target});
+   }
+   return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }''')
+  assert len(slide_result['rows'])==2 and slide_result['buttons']==4,(label,slide_result)
   read_result=page.evaluate('''() => {
    const api=SupermagicFootball,g=api.game,rows=[];
    for(const side of [0,1]){
@@ -117,6 +136,7 @@ with sync_playwright() as pw:
    return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')
   assert len(recovery_result['rows'])==10 and recovery_result['buttons']==4,(label,recovery_result)
+  print('MACE_SWEEP_CLOSE_SLIDE_COUNTER_BROWSER_PASS',label,slide_result,flush=True)
   print('MACE_SWEEP_RECOVERY_TARGET_BROWSER_PASS',label,recovery_result,flush=True)
   print('MACE_SWEEP_2D_LIVE_APPROACH_BROWSER_PASS',label,turn_result,flush=True)
   print('MACE_SWEEP_MOMENTUM_READ_BROWSER_PASS',label,read_result,flush=True)
