@@ -863,9 +863,15 @@ function attackingThirdManRun(players,team,carrier,primaryRun,humanControlled=nu
    const arrival=clampTo(pathLength/420,.14,.48);
    let pressure=0,blocked=false;
    for(const defender of defenders){
+    const defenderVX=movementVelocity(defender,'x'),defenderVY=movementVelocity(defender,'y');
+    const turnWindow=Math.min(.18,arrival);
+    const turned=carrierTurnAwareVelocity(defender,defenderVX,defenderVY,turnWindow);
+    const remaining=arrival-turnWindow;
+    const travelX=(defenderVX+turned.x)*.5*turnWindow+turned.x*remaining;
+    const travelY=(defenderVY+turned.y)*.5*turnWindow+turned.y*remaining;
     const future={
-     x:defender.x+clampTo(movementVelocity(defender,'x')*arrival,-95,95),
-     y:defender.y+clampTo(movementVelocity(defender,'y')*arrival,-95,95)
+     x:defender.x+clampTo(travelX,-95,95),
+     y:defender.y+clampTo(travelY,-95,95)
     };
     const gap=Math.hypot(future.x-target.x,future.y-target.y);
     const corridor=pointSegmentDistance(future,{x:runner.x,y:runner.y},target);

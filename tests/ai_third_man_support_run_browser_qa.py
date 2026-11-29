@@ -126,5 +126,41 @@ with sync_playwright() as pw:
             assert row['lowTarget']==row['sentinel'],(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'third-man Agility turn feasibility and aligned-momentum priority; four actions unchanged',flush=True)
+        defender_turn_rows=page.evaluate("""() => {
+            const game=SupermagicFootball.game,rows=[];
+            for(const team of [0,1]){
+                const dir=team===0?1:-1;
+                const run=(agility,steering=true)=>{
+                    game.init({home:0,away:1,mode:'quick',humans:0});
+                    const carrier=game.player(team,3),primary=game.player(team,4),
+                        third=game.player(team,5),blocker=game.player(1-team,3);
+                    const field={x:150,y:155,w:2260.8,h:1220},x=field.x+field.w*.5,y=field.y+field.h*.5;
+                    for(const player of game.players)if(![carrier,primary,third,blocker].includes(player)){
+                        Object.assign(player,{down:true,stun:1.1,invuln:1.1,z:0,action:'idle',actionTimer:0});
+                    }
+                    const nominal={x:x+dir*245,y:y+176};
+                    Object.assign(carrier,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0});
+                    Object.assign(primary,{x:x+dir*40,y:y-110,homeY:y-112,down:false,stun:0,invuln:0,z:0,
+                        action:'run',actionTimer:0,moveVX:0,moveVY:0});
+                    Object.assign(third,{x:x+dir*20,y,homeY:y,down:false,stun:0,invuln:0,z:0,
+                        action:'run',actionTimer:0,moveVX:0,moveVY:0,aiTimer:1,aiTarget:{x:x+dir*20,y}});
+                    Object.assign(blocker,{x:nominal.x+dir*100,y:nominal.y,down:false,stun:0,invuln:0,z:0,
+                        action:'run',actionTimer:0,moveVX:dir*180,moveVY:0,dx:steering?-dir:0,dy:0});
+                    blocker.src={...(blocker.src||{}),agility};
+                    Object.assign(game.ball,{owner:carrier,x,y,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null});
+                    game.clock=5;game.driveAI(third,1/60);
+                    return {target:third.aiTarget,nominal};
+                };
+                rows.push({team,high:run(100,true),low:run(1,true),neutral:run(100,false)});
+            }
+            return {rows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length};
+        }""")
+        assert defender_turn_rows['buttons']==4,(kind,defender_turn_rows)
+        for row in defender_turn_rows['rows']:
+            assert row['high']['target'] and abs(row['high']['target']['y']-row['high']['nominal']['y'])>=72,(kind,row)
+            assert row['low']['target']==row['low']['nominal'],(kind,row)
+            assert row['neutral']['target']==row['neutral']['nominal'],(kind,row)
+        assert not errors,(kind,errors)
+        print('PASS',kind,'third-man defender Agility turn-in rejects only the screened pocket; four actions unchanged',flush=True)
         ctx.close()
     browser.close()

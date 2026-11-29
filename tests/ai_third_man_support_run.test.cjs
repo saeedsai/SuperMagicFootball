@@ -206,3 +206,21 @@ test('third-man momentum remains a bounded tie-breaker behind a materially short
   assert.equal(result?.runner,closer,'a materially shorter route still wins over maximum momentum for team '+team);
  }
 });
+
+test('third-man lane screening projects an opponent through its Agility-limited turn in both directions',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const {carrier,primary,third,dir,primaryRun}=fixture(team);
+  const targetX=carrier.x+dir*245,targetY=carrier.y+176;
+  const defender=(agility,steering=true)=>player('turning-marker',1-team,targetX+dir*100,targetY,{
+   moveVX:dir*180,moveVY:0,dx:steering?-dir:0,dy:0,src:{agility}
+  });
+  const high=AI.attackingThirdManRun([carrier,primary,third,defender(100)],team,carrier,primaryRun,null,bounds);
+  assert.equal(high?.runner,third);
+  assert.ok(Math.abs(high.target.y-targetY)>=72,'high-Agility turn-in closes the nominal pocket for team '+team);
+  const low=AI.attackingThirdManRun([carrier,primary,third,defender(1)],team,carrier,primaryRun,null,bounds);
+  assert.deepEqual(low?.target,{x:targetX,y:targetY},'low-Agility cross-track momentum leaves the nominal pocket open for team '+team);
+  const neutral=AI.attackingThirdManRun([carrier,primary,third,defender(100,false)],team,carrier,primaryRun,null,bounds);
+  assert.deepEqual(neutral?.target,{x:targetX,y:targetY},'neutral steering retains the linear fallback for team '+team);
+ }
+});

@@ -106,7 +106,8 @@ with sync_playwright() as pw:
     Object.assign(caster,{x:1100,y:620,face,z:0,stun:0,action:'defenceSuper',actionTimer:.24});
     caster.src={...caster.src,role:'DF',dribbling:55,superAbility:{type:'defence',id:'maceSweep',level:2}};
     Object.assign(target,{x:1100+face*92,y:632,face:-face,dx:0,dy:0,moveVX:-face*180,moveVY:0,
-     z:0,stun:0,invuln:0,dashTimer:0,action:'run',actionTimer:0,src:{...target.src,defence:80}});
+     down:false,z:0,stun:0,invuln:0,dashTimer:0,shotImpactKnockdownPending:0,
+      shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,action:'run',actionTimer:0,src:{...target.src,defence:80}});
     g.ball.owner=target;g.ball.x=target.x;g.ball.y=target.y;g.ball.z=0;
     caster.maceSweepPending={remaining:.24,target};
     const reacted=g.reactToMaceSweep(target,.016,.18);
@@ -131,7 +132,8 @@ with sync_playwright() as pw:
      maceSweepPending:{remaining:.24,target}});
     caster.src={...caster.src,role:'DF',dribbling:55,superAbility:{type:'defence',id:'maceSweep',level:2}};
     Object.assign(target,{x:1100+face*60,y:650,face,dx:0,dy:-1,moveVX:0,moveVY:-180,
-     z:0,stun:0,invuln:0,dashTimer:0,action:'run',actionTimer:0});
+     down:false,z:0,stun:0,invuln:0,dashTimer:0,shotImpactKnockdownPending:0,
+      shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,action:'run',actionTimer:0});
     target.src={...target.src,defence:80};g.players=[caster,target];
     g.ball.owner=target;g.ball.x=target.x;g.ball.y=target.y;g.ball.z=0;
     const reacted=g.reactToMaceSweep(target,.016,.18),resolved=g.resolveMaceSweep(caster);
