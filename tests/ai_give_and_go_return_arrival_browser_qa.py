@@ -101,7 +101,6 @@ SCENARIO=r"""() => {
  }
  return {rows,turnRows,teams:[0,1],agility:[100,1],actualEngine:true};
 }"""
-}"""
 
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,
