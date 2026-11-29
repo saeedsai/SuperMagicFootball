@@ -369,3 +369,60 @@ test('high-cross keeper claim follows a live Agility turn into the landing pocke
    'invalid steering preserves the previous cross-track reach calculation');
  }
 });
+
+
+test('CPU keeper claims an unassigned high cross only inside a conservative goalmouth pocket',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(ENGINE,team),ball={...f.ball,passTarget:null};
+  const point=AI.keeperHighCrossClaimTarget(f.keeper,ball,[f.keeper],f.bounds);
+  assert.ok(point,JSON.stringify({team,point,ball}));
+  assert.ok(Math.abs(point.x-f.target.x)<2&&Math.abs(point.y-f.target.y)<2,
+   'unassigned cross must use the same predicted landing point');
+  const opponent=player('unassigned-opponent-'+team,1-team,f.target.x,f.target.y);
+  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,ball,[f.keeper,opponent],f.bounds),null,
+   'an active opponent already at the landing pocket must win');
+  const teammate=player('unassigned-teammate-'+team,team,f.target.x,f.target.y);
+  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,ball,[f.keeper,teammate],f.bounds),null,
+   'an active teammate already at the landing pocket must own the claim');
+  const unavailable=player('unassigned-unavailable-'+team,1-team,f.target.x,f.target.y,
+   {down:true,stun:1,action:'shotDown'});
+  assert.ok(AI.keeperHighCrossClaimTarget(f.keeper,ball,[f.keeper,unavailable],f.bounds),
+   'a downed opponent must not suppress the keeper claim');
+  const outsideDepth={...ball,x:ball.x+f.dir*80};
+  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,outsideDepth,[f.keeper],f.bounds),null,
+   'unassigned claims must remain inside the tighter 250-unit goal-side envelope');
+  const outsideMouth={...ball,y:ENGINE.WORLD.goalTop-230,vy:0};
+  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,outsideMouth,[f.keeper],f.bounds),null,
+   'unassigned claims must remain inside the tighter goalmouth envelope');
+ }
+});
+
+test('driveAI sends the CPU goalkeeper toward an unassigned high cross on both goal sides',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const game=new ENGINE.GameEngine({halfSeconds:120});
+  game.init({home:0,away:1,mode:'quick',humans:0});game.weather='Clear';
+  const field=ENGINE.WORLD.field,bounds={xMin:field.x+24,xMax:field.x+field.w-24,
+   yMin:field.y+24,yMax:field.y+field.h-24};
+  const dir=team===0?1:-1,ownGoalX=dir===1?bounds.xMin:bounds.xMax;
+  const goalY=(ENGINE.WORLD.goalTop+ENGINE.WORLD.goalBottom)/2;
+  const target={x:ownGoalX+dir*190,y:goalY+78},keeper=game.player(team,0);
+  for(const q of game.players)if(q!==keeper){q.down=true;q.stun=1;q.action='shotDown';q.actionTimer=0;}
+  Object.assign(keeper,{x:ownGoalX+dir*40,y:goalY,z:0,stun:0,down:false,
+   action:'idle',actionTimer:0,diveCooldown:0,aiTimer:0,aiTarget:null,
+   aiKeeperClaimTargetActive:false,aiParryReboundTarget:false,moveVX:0,moveVY:0});
+  Object.assign(game.ball,{owner:null,attacker:1-team,lastTouchTeam:1-team,passTeam:1-team,
+   pass:true,passTarget:null,x:target.x+dir*118,y:target.y-30,z:90,
+   vx:-dir*190,vy:48,vz:10,age:.15,canCollect:0,shot:null,strike:null,ordinaryShot:false});
+  game.clock=.2;
+  const expected=AI.keeperHighCrossClaimTarget(keeper,game.ball,game.players,bounds);
+  assert.ok(expected,JSON.stringify({team,expected,ball:game.ball}));
+  game.driveAI(keeper,.016);
+  assert.equal(keeper.aiKeeperClaimTargetActive,true,'unassigned cross should activate the keeper claim');
+  assert.ok(keeper.aiTarget&&Math.abs(keeper.aiTarget.x-expected.x)<2&&Math.abs(keeper.aiTarget.y-expected.y)<2,
+   JSON.stringify({team,target:keeper.aiTarget,expected}));
+  assert.ok(dir*keeper.moveVX>0,'keeper should step off the goal line toward the landing');
+  assert.equal(game.ball.owner,null,'claim movement must not transfer possession before physical contact');
+ }
+});

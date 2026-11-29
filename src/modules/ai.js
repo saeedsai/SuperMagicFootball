@@ -3244,9 +3244,9 @@ function keeperHighCrossPunchDecision(keeper,ball,players){
  return {nearestGap,secondGap,pressure,reason:closePressure?'close-pressure':'crowded-arrival'};
 }
 
-// A CPU goalkeeper can claim a reachable targeted lofted pass before an outfielder
-// arrives. This is a positioning read only: normal keeper contact/collection owns
-// the actual catch, and contested or unsafe crosses keep the existing goal-line read.
+// A CPU goalkeeper can claim a reachable targeted or unassigned lofted pass before
+// an outfielder arrives. This is a positioning read only: normal keeper contact owns
+// the catch, and contested or unsafe crosses keep the existing goal-line read.
 function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
  const clampTo=(value,min,max)=>Math.max(min,Math.min(max,value));
  if(!keeper?.keeper||keeper.down||Number(keeper.stun)>0||Number(keeper.z)>18||
@@ -3257,14 +3257,15 @@ function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
   ball.shot||ball.strike||ball.ordinaryShot||!Array.isArray(players)||!players.includes(keeper)||
   ![ball.x,ball.y,ball.z,ball.vx,ball.vy,ball.vz,ball.age].every(Number.isFinite)||
   ball.age<0||ball.age>2.4||ball.z<28||ball.z>170||
-  ball.vz< -300||ball.vz>100||ball.passTarget==null)return null;
+  ball.vz< -300||ball.vz>100)return null;
  const xMin=Number(bounds?.xMin),xMax=Number(bounds?.xMax);
  const yMin=Number(bounds?.yMin),yMax=Number(bounds?.yMax);
  if(![xMin,xMax,yMin,yMax].every(Number.isFinite)||xMin>=xMax||yMin>=yMax)return null;
  const world=GAME_ASSETS.mechanics.world;
  const goalTop=Number(world?.goalTop),goalBottom=Number(world?.goalBottom);
  if(!Number.isFinite(goalTop)||!Number.isFinite(goalBottom)||goalTop>=goalBottom)return null;
- const receiver=players.find(q=>q?.t===1-keeper.t&&q.src?.id===ball.passTarget);
+ const targeted=ball.passTarget!=null;
+ const receiver=targeted?players.find(q=>q?.t===1-keeper.t&&q.src?.id===ball.passTarget):null;
  const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
  const activeOutfielder=q=>q&&!q.keeper&&!q.down&&Number(q.stun||0)<=0&&
   timerClear(q.shotImpactKnockdownPending)&&
@@ -3275,7 +3276,7 @@ function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
   !['shotDown','shotGetUp'].includes(q.action)&&
   !((q.action==='slide'||q.action==='hurt')&&(Number(q.actionTimer)||0)>0)&&
   Number.isFinite(q.x)&&Number.isFinite(q.y);
- if(!activeOutfielder(receiver))return null;
+ if(targeted&&!activeOutfielder(receiver))return null;
  const flight=(ball.vz+Math.sqrt(ball.vz*ball.vz+1000*ball.z))/500;
  if(!Number.isFinite(flight)||flight<.12||flight>.86||
   (ball.canCollect!=null&&(!Number.isFinite(Number(ball.canCollect))||Number(ball.canCollect)>flight+.08)))return null;
@@ -3359,10 +3360,11 @@ function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
  const lateralTurnCost=Math.min(18,lateralSpeed/turnRate*.45);
  const claimReach=clampTo(235+(skill-50)*.30+(diving-50)*.20-fatigue*28+
   momentumBonus-lateralTurnCost,185,260);
- if(depth<24||depth>360||target.y<goalTop-230||target.y>goalBottom+230||
+ const untargeted=!targeted;
+ const maxDepth=untargeted?250:360,mouthMargin=untargeted?150:230;
+ if(depth<24||depth>maxDepth||target.y<goalTop-mouthMargin||target.y>goalBottom+mouthMargin||
   keeperGap<24||keeperGap>Math.min(claimReach,260*flight+32))return null;
- const receiverGap=Math.hypot(receiver.x-target.x,receiver.y-target.y);
- if(receiverGap>260)return null;
+ if(receiver&&Math.hypot(receiver.x-target.x,receiver.y-target.y)>260)return null;
  // Grounded runners need a longer arrival read than the separate 0.22-second
  // airborne-body overlap check. Bound both time and total projected travel so
  // a closing attacker can win a genuine landing race without extrapolation

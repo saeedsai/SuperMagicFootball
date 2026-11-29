@@ -237,7 +237,26 @@ with sync_playwright() as pw:
       claimActive:keeper.aiKeeperClaimTargetActive===true,
       target:keeper.aiTarget?{x:keeper.aiTarget.x,y:keeper.aiTarget.y}:null});
     }
-   return {rows,aerialRows,arrivalRows,turnRows,profileRows,recoveryRows,keeperTurnRows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
+
+   const untargetedRows=[];
+   for(const team of [0,1]){
+    const dir=team===0?1:-1,ownGoalX=dir===1?bounds.xMin:bounds.xMax,goalY=765;
+    const target={x:ownGoalX+dir*190,y:goalY+78};
+    g.init({home:0,away:1,mode:'quick',humans:0});g.weather='Clear';
+    const keeper=g.player(team,0);
+    for(const q of g.players)if(q!==keeper){q.down=true;q.stun=1;q.action='shotDown';q.actionTimer=0;}
+    Object.assign(keeper,{x:ownGoalX+dir*40,y:goalY,z:0,stun:0,down:false,action:'idle',
+     actionTimer:0,diveCooldown:0,aiTimer:0,aiTarget:null,aiKeeperClaimTargetActive:false,
+     aiParryReboundTarget:false,moveVX:0,moveVY:0});
+    Object.assign(g.ball,{owner:null,attacker:1-team,lastTouchTeam:1-team,passTeam:1-team,pass:true,
+     passTarget:null,x:target.x+dir*118,y:target.y-30,z:90,vx:-dir*190,vy:48,vz:10,
+     age:.15,canCollect:0,shot:null,strike:null,ordinaryShot:false});
+    g.clock=.2;g.driveAI(keeper,.016);
+    untargetedRows.push({team,dir,claimActive:keeper.aiKeeperClaimTargetActive===true,
+     target:keeper.aiTarget?{x:keeper.aiTarget.x,y:keeper.aiTarget.y}:null,
+     expected:target,moveVX:keeper.moveVX||0});
+   }
+   return {rows,aerialRows,arrivalRows,turnRows,profileRows,recoveryRows,keeperTurnRows,untargetedRows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
     teams:SupermagicFootball.teams.length};
   }""")
   assert result['buttons']==4,(kind,result)
@@ -269,6 +288,11 @@ with sync_playwright() as pw:
   for row in result['recoveryRows']:
    assert row['claimActive'] is True,(kind,row)
   assert len(result['keeperTurnRows'])==10,(kind,result['keeperTurnRows'])
+  assert len(result['untargetedRows'])==2,(kind,result['untargetedRows'])
+  for row in result['untargetedRows']:
+   assert row['claimActive'] is True,(kind,row)
+   assert row['target'] is not None and abs(row['target']['x']-row['expected']['x'])<2 and abs(row['target']['y']-row['expected']['y'])<2,(kind,row)
+   assert row['dir']*row['moveVX']>0,(kind,row)
   for row in result['keeperTurnRows']:
    assert row['claimActive'] is row['expected'],(kind,row)
    if row['expected']:
@@ -279,6 +303,6 @@ with sync_playwright() as pw:
     expectedX=439 if row['team']==0 else 2121
     assert row['target'] is not None and abs(row['target']['x']-expectedX)<2,(kind,row)
   assert not errors,(kind,errors)
-  print('PASS',kind,'mirrored goalkeeper high-cross claim and immediate post-catch return, four actions and no JavaScript errors',flush=True)
+  print('PASS',kind,'targeted and unassigned goalkeeper high-cross claims, contested fallbacks, post-catch return, four actions and no JavaScript errors',flush=True)
   ctx.close()
  browser.close()
