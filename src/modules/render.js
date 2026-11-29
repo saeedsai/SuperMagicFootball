@@ -912,7 +912,7 @@ function drawPremiumCharacter(ctx,p,av,team,view,opt){
   const sw=run*sign*15+(opt.celebrate?-10:0)+swing*sign*.55+(active&&sign===1?-11:0);
   // Keeper dives require hands reaching toward the ball rather than the ordinary walking swing.
   const diving=p.keeper&&(action==='keeperDive'||action==='keeperDiveCatch'||action==='keeperSuper');
-  const diveReach=diving?(action==='keeperDiveCatch'?23:17):0;
+  const diveReach=diving?ARTPOSE.keeperDiveReach(action,p.diveElapsed,p.diveDy):0;
   // Recovery bends the elbows back toward the chest after an extended dive.
   const recovering=p.keeper&&action==='keeperRecover';
   const release=p.keeper?ARTPOSE.keeperRelease(action,p.actionTimer,p.keeperReleasePoseDuration):{throwing:false,punting:false,windup:0,follow:0};
@@ -1545,7 +1545,7 @@ class Renderer{
    ctx.translate(0,reception.crouch);ctx.rotate((p.face||1)*reception.lean);
   }
   if(p.keeper&&['keeperDive','keeperDiveCatch','keeperRecover'].includes(p.action)){
-   const pose=ARTPOSE.keeperPose(p.action,p.diveElapsed,p.actionTimer,p.diveDy,p.face);
+   const pose=ARTPOSE.keeperPose(p.action,p.diveElapsed,p.actionTimer,p.diveDy,p.face,p.diveDx);
    ctx.translate(pose.x,pose.y);ctx.rotate(pose.angle);
   }if(p.action==='ballLift')ctx.translate(0,-8);if(p.action==='superHead')ctx.translate(0,-18);if(p.action==='superBicycle')ctx.rotate(-p.face*.90);if(p.action==='bicycle')ctx.rotate(-p.face*.64);if(p.action==='flyingKick')ctx.rotate(-p.face*.28);if(p.action==='defensiveBicycle')ctx.rotate(-p.face*.76);
   if(kick)ctx.rotate(-.045);

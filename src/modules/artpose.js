@@ -11,16 +11,34 @@ const ARTPOSE=(()=>{
  }
  // Shared dive/landing anchor: end of dive exactly matches beginning of recovery.
  // Visual geometry only; no change to actual position, reach, speed or catch timing.
- function keeperPose(action,diveElapsed=0,actionTimer=0,diveDy=0,face=1){
+ function keeperDiveReach(action,diveElapsed=0,diveDy=0){
+  if(action==='keeperSuper')return 17;
+  if(action!=='keeperDive'&&action!=='keeperDiveCatch')return 0;
+  const elapsed=Number(diveElapsed),laneOffset=Number(diveDy);
+  const phase=clamp((Number.isFinite(elapsed)?elapsed:0)/.60,0,1);
+  const lateral=clamp(.25+.75*(Number.isFinite(laneOffset)?Math.abs(laneOffset):0),.25,1);
+  const maximum=(action==='keeperDiveCatch'?23:17)*lateral;
+  const extension=maximum*(.38+.62*Math.sin(phase*Math.PI/2));
+  const closure=action==='keeperDiveCatch'?clamp((phase-.38)/.62,0,1):0;
+  const easedClosure=closure*closure*(3-2*closure);
+  return extension*(1-.28*easedClosure);
+ }
+ function keeperPose(action,diveElapsed=0,actionTimer=0,diveDy=0,face=1,diveDx){
   const sign=diveDy<0?-1:1,heading=face<0?-1:1;
+  const rawDepth=Number(diveDx),depth=Number.isFinite(rawDepth)?clamp(rawDepth*heading,-1,1):1;
+  const forward=.45+.55*clamp(.5+.5*depth,0,1);
+  const lateralOffset=Number(diveDy);
+  const lateral=clamp(.25+.75*(Number.isFinite(lateralOffset)?Math.abs(lateralOffset):0),.25,1);
   const diveLean=.82;
   const endpoint=Math.sin(Math.PI*.72);
-  const terminal={x:heading*28,y:sign*(8+30*endpoint)+4,angle:sign*(.22+diveLean*endpoint)+heading*.16*endpoint};
+  const terminal={x:heading*(7+21*forward),y:sign*(8+30*endpoint*lateral)+4,
+   angle:sign*(.22+diveLean*endpoint*lateral)+heading*.16*endpoint*depth};
   if(action==='keeperDive'||action==='keeperDiveCatch'){
    const phase=clamp((Number(diveElapsed)||0)/.60,0,1),sweep=Math.sin(phase*Math.PI*.72);
-   // Lean the whole keeper silhouette farther into the save so the torso and
-   // trailing legs read as a dive, not only extended gloves and streaks.
-   return {x:heading*(7+21*phase),y:sign*(8+30*sweep)+4,angle:sign*(.22+diveLean*sweep)+heading*.16*sweep};
+   // The whole-body lean now follows the saved lane's lateral and depth vector.
+   // Narrow shots stay compact; forward/deep saves extend farther into the lane.
+   return {x:heading*(7+21*forward*phase),y:sign*(8+30*sweep*lateral)+4,
+    angle:sign*(.22+diveLean*sweep*lateral)+heading*.16*sweep*depth};
   }
   if(action==='keeperRecover'){
    const fraction=clamp((Number(actionTimer)||0)/.34,0,1),blend=fraction*fraction*(3-2*fraction);
@@ -200,7 +218,7 @@ const ARTPOSE=(()=>{
   if(cooldown>.08&&cooldown<=.420001)return {action:'keeperRecover',diveElapsed:.6,actionTimer:Math.min(.34,cooldown-.08),diveDy};
   return {action:'idle',diveElapsed:0,actionTimer:0,diveDy:0};
  }
-  return Object.freeze({easeHeading,gait,runPhase,runFootPose,keeperPose,settleStride,carryShieldPose,receivePose,receiveGaze,confusionPose,shotImpactLaunchPose,shotImpactDownPose,shotImpactRecoveryPose,passFollowThrough,keeperRelease,keeperGrip,penaltyKeeperVisual});
+  return Object.freeze({easeHeading,gait,runPhase,runFootPose,keeperDiveReach,keeperPose,settleStride,carryShieldPose,receivePose,receiveGaze,confusionPose,shotImpactLaunchPose,shotImpactDownPose,shotImpactRecoveryPose,passFollowThrough,keeperRelease,keeperGrip,penaltyKeeperVisual});
 })();
 
 export {ARTPOSE};
