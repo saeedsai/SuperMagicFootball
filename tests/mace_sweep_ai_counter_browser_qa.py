@@ -94,7 +94,7 @@ with sync_playwright() as pw:
    }
    return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')
-  assert backup_result['rows'].length==2 and backup_result['buttons']==4,(label,backup_result)
+  assert len(backup_result['rows'])==2 and backup_result['buttons']==4,(label,backup_result)
   print('MACE_SWEEP_SELECTED_HUMAN_CPU_BACKUP_BROWSER_PASS',label,backup_result,flush=True)
 
   read_result=page.evaluate('''() => {

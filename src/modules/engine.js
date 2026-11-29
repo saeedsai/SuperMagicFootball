@@ -1804,32 +1804,39 @@ class GameEngine{
    else{headingX=defender?.face===-1?-1:1;headingY=0;}
    return (carrier.x-defender.x)*headingX+(carrier.y-defender.y)*headingY>=-24;
   };
-  const alreadyCountering=defender=>(defender.action==='slide'||defender.action==='jump')&&
-   (Number(defender.actionTimer)||0)>0;
-  const rivals=this.players.filter(q=>q&&q.t!==carrier.t&&!q.keeper&&!q.down&&
-   q.stun<=0&&q.z<20&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&
-   !(q.action==='hurt'&&(Number(q.actionTimer)||0)>0)&&
-   q.action!=='shotDown'&&q.action!=='shotGetUp'&&
-   (trick!=='mud'||(q.mudSlowTimer||0)<=0)&&distance(carrier,q)<radius&&
-   (canReadWindup(q)||alreadyCountering(q)))
-   .sort((a,b)=>distance(carrier,a)-distance(carrier,b));
-  // Keep the same two-defender reaction budget after readiness and visibility checks.
-  const threat=rivals.slice(0,2).includes(p)?carrier:null;
-  if(!threat){p.aiWindMudThreat=null;p.aiWindMudReaction=0;return false;}
-  // Wind and Mud resolve at the end of the existing one-second DRIBBLE hold.
-  // An active JUMP or grounded SLIDE already counters either trick.
-  if(p.z>=20||alreadyCountering(p))return false;
-  if(p.aiWindMudThreat!==threat){p.aiWindMudThreat=threat;p.aiWindMudReaction=Math.max(0,Number(reactionSeconds)||0);}
-  p.aiWindMudReaction=Math.max(0,(p.aiWindMudReaction||0)-Math.max(0,dt||0));
-  if(p.aiWindMudReaction<=1e-9){
-   // Let the nearest close responder use SHOOT only when its 0.48s slide
-   // can remain active through Wind/Mud's one-second resolver. The backup
-   // keeps the existing JUMP response and preserves the two-defender budget.
-   const closePrimary=rivals[0]===p&&distance(carrier,p)<=64&&p.cd<=0;
-   if(closePrimary&&Number(carrier.dribbleHold)<.55){p.aiWindMudReaction=0;return false;}
-   p.aiWindMudReaction=Infinity;
-   if(closePrimary&&this.tackle(p,true))return true;
-   return this.jump(p);
+   const alreadyCountering=defender=>(defender.action==='slide'||defender.action==='jump')&&
+    (Number(defender.actionTimer)||0)>0;
+   const humanControlled=defender=>typeof this.inControl==='function'&&this.inControl(defender.t)&&
+    Number.isInteger(defender.i)&&Number.isInteger(this.controlled?.[defender.t])&&
+    this.controlled[defender.t]===defender.i;
+   const rivals=this.players.filter(q=>q&&q.t!==carrier.t&&!q.keeper&&!q.down&&
+    q.stun<=0&&(q.z<20||alreadyCountering(q))&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&
+    !(q.action==='hurt'&&(Number(q.actionTimer)||0)>0)&&
+    q.action!=='shotDown'&&q.action!=='shotGetUp'&&
+    (trick!=='mud'||(q.mudSlowTimer||0)<=0)&&distance(carrier,q)<radius&&
+    (canReadWindup(q)||alreadyCountering(q)))
+    .sort((a,b)=>distance(carrier,a)-distance(carrier,b));
+   // Keep the same two-defender reaction budget after readiness and visibility checks.
+   const threat=rivals.slice(0,2).includes(p)?carrier:null;
+   if(!threat){p.aiWindMudThreat=null;p.aiWindMudReaction=0;return false;}
+   // Wind and Mud resolve at the end of the existing one-second DRIBBLE hold.
+   // An active JUMP or grounded SLIDE already counters either trick.
+   if(p.z>=20||alreadyCountering(p))return false;
+   if(p.aiWindMudThreat!==threat){p.aiWindMudThreat=threat;p.aiWindMudReaction=Math.max(0,Number(reactionSeconds)||0);}
+   p.aiWindMudReaction=Math.max(0,(p.aiWindMudReaction||0)-Math.max(0,dt||0));
+   if(p.aiWindMudReaction<=1e-9){
+    // The nearest CPU responder may slide as before. If the nearest readable
+    // marker is the selected human and has not countered, the second CPU
+    // responder may provide the same close-range slide without stealing input.
+    const selectedHumanPrimary=!!(rivals[0]&&humanControlled(rivals[0])&&!alreadyCountering(rivals[0]));
+    const closeResponder=(
+     (rivals[0]===p&&!humanControlled(p))||
+     (selectedHumanPrimary&&rivals[1]===p&&!humanControlled(p))
+    )&&distance(carrier,p)<=64&&p.cd<=0;
+    if(closeResponder&&Number(carrier.dribbleHold)<.55){p.aiWindMudReaction=0;return false;}
+    p.aiWindMudReaction=Infinity;
+    if(closeResponder&&this.tackle(p,true))return true;
+    return this.jump(p);
   }
   return false;
  }

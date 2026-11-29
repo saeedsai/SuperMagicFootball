@@ -107,6 +107,49 @@ with sync_playwright() as pw:
    assert case['targetAction']=='slide' and case['targetTimer']>0,(label,'primary close responder did not keep slide active at Wind/Mud resolution',case)
    assert case['backupAction']=='jump' and case['backupJump'],(label,'second defender must retain its JUMP backup',case)
    assert case['accepted'] and case['countered'] and case['ballRetained'] and case['targetStun']==0,(label,'actual Wind/Mud resolver did not recognize the active slide',case)
+  human_backup_result=page.evaluate("""() => {
+   const g=SupermagicFootball.game,out=[],dt=1/60;
+   for(const trick of ['wind','mud'])for(const team of [0,1]){
+    const defenderTeam=1-team;
+    g.init({home:0,away:9,humans:defenderTeam+1,mode:'quick',difficulty:3});g.options.difficulty=3;
+    const carrier=g.player(team,4),human=g.player(defenderTeam,3),
+     backup=g.player(defenderTeam,4),third=g.player(defenderTeam,5),dir=team===0?1:-1;
+    if(!carrier||!human||!backup||!third)throw Error('Missing selected-human Wind/Mud backup participants');
+    Object.assign(carrier,{x:640,y:360,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+     dribbleHold:.35,abilityCd:0,cd:0,face:dir,dx:dir,dy:0,moveVX:0,moveVY:0,fatigue:0,breath:1,magicReadyAt:0});
+    carrier.src={...carrier.src,magicTrick:trick,statsVerified:true,role:'FW',
+     shootAccuracy:100,shootPower:100,dribbling:100,speedRating:100,agility:100,heading:100};
+    const place=(q,offset)=>Object.assign(q,{x:carrier.x+dir*offset,y:carrier.y,down:false,
+     stun:0,invuln:0,z:0,vz:0,cd:0,dashTimer:0,action:'idle',actionTimer:0,
+     face:-dir,dx:0,dy:0,moveVX:0,moveVY:0,fatigue:0,breath:1,jumpCount:0,
+     aiWindMudThreat:null,aiWindMudReaction:0});
+    place(human,45);place(backup,55);place(third,65);
+    g.players=[carrier,human,backup,third];g.controlled[defenderTeam]=human.i;
+    g.ball.owner=carrier;g.ball.x=carrier.x;g.ball.y=carrier.y;g.ball.z=0;g.ball.vx=0;g.ball.vy=0;g.ball.vz=0;
+    g.clock=10;g.matchState='play';g.fatigueLedger[team][carrier.src.id]=0;
+    const events=[];g.emit=(type,data)=>events.push({type,...data});
+    let hold=.35,steps=0;
+    while(hold<1&&steps<60){
+     carrier.dribbleHold=hold;
+     for(const defender of [backup,third]){
+      if(defender.actionTimer>0)defender.actionTimer=Math.max(0,defender.actionTimer-dt);
+      g.reactToWindMudTrick(defender,dt,.18);
+     }
+     hold=Math.min(1,hold+dt);steps++;
+    }
+    carrier.dribbleHold=1;
+    const accepted=g.tryMagicTrick(carrier),event=events.find(item=>item.type==='magicTrick');
+    out.push({team,trick,steps,humanAction:human.action,backupAction:backup.action,
+     backupTimer:backup.actionTimer,thirdAction:third.action,accepted,countered:event?.countered,
+     ballRetained:g.ball.owner===carrier});
+   }
+   return {out,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }""")
+  assert len(human_backup_result['out'])==4 and human_backup_result['buttons']==4,(label,human_backup_result)
+  for case in human_backup_result['out']:
+   assert case['humanAction']=='idle' and case['backupAction']=='slide' and case['backupTimer']>0 and case['thirdAction']=='idle',(label,'selected-human backup did not use one close CPU slide',case)
+   assert case['accepted'] and case['countered'] and case['ballRetained'],(label,'Wind/Mud resolver did not recognize selected-human backup slide',case)
+
   print('MAGIC_WIND_MUD_AI_COUNTER_BROWSER_PASS',label,result,flush=True)
   print('MAGIC_WIND_MUD_CLOSE_SLIDE_RESOLVER_BROWSER_PASS',label,slide_result,flush=True)
   context.close()

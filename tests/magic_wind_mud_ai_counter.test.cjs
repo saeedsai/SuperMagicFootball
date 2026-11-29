@@ -62,7 +62,7 @@ test('Wind/Mud retains JUMP outside the close lane, on cooldown and after failed
 });
 test('Wind/Mud AI counter runs before ordinary tactics and matches the shared four-button counter rules',()=>{
  assert.match(engine,/this\.reactToWindMudTrick\(p,dt,ai\.reaction\)\|\|p\.aiWindMudThreat/);
- const reaction=methodSource('reactToWindMudTrick');assert.match(reaction,/rivals\[0\]===p&&distance\(carrier,p\)<=64&&p\.cd<=0/);assert.match(reaction,/Number\(carrier\.dribbleHold\)<\.55/);assert.match(reaction,/this\.tackle\(p,true\)/);
+ const reaction=methodSource('reactToWindMudTrick');assert.match(reaction,/rivals\[0\]===p&&!humanControlled\(p\)/);assert.match(reaction,/selectedHumanPrimary&&rivals\[1\]===p/);assert.match(reaction,/Number\(carrier\.dribbleHold\)<\.55/);assert.match(reaction,/this\.tackle\(p,true\)/);
  const trick=methodSource('tryMagicTrick');assert.match(trick,/fieldTrickSlid=fieldTrick&&rivals\.some\(q=>distance\(p,q\)<radius&&q\.action==='slide'/);assert.match(trick,/fieldTrickJumped=fieldTrick&&rivals\.some\(q=>distance\(p,q\)<radius&&q\.action==='jump'/);
 });
 
@@ -109,5 +109,51 @@ test('An active nearest SLIDE keeps its existing counter slot while the next rea
   assert.equal(target.action,'slide');
   assert.equal(backup.action,'jump');
   assert.equal(third.action,'idle','the two-defender reaction budget remains bounded');
+ }
+});
+
+
+test('Wind/Mud gives a selected human primary one close CPU SHOOT-slide backup without stealing control',()=>{
+ for(const trick of ['wind','mud'])for(const side of [0,1])for(const fps of [30,60,120])for(const level of [1,2,3,4]){
+  const {g,carrier,target,backup,third}=fixture(side,trick,.35);
+  Object.assign(target,{i:2,action:'idle',actionTimer:0,z:0});
+  Object.assign(backup,{i:3});Object.assign(third,{i:4});
+  g.inControl=t=>t===side;g.controlled=[-1,-1];g.controlled[side]=target.i;
+  const dt=1/fps;let elapsed=.35,steps=0;
+  while(elapsed<1&&!g.slides&&!g.jumps&&steps<fps){
+   carrier.dribbleHold=elapsed;
+   for(const defender of [backup,third])react.call(g,defender,dt,aiLevels[level].reaction);
+   elapsed=Math.min(1,elapsed+dt);steps++;
+  }
+  assert.equal(g.slides,1,JSON.stringify({trick,side,fps,level}));
+  assert.equal(g.jumps,0,JSON.stringify({trick,side,fps,level}));
+  assert.equal(target.action,'idle','selected human keeps control');
+  assert.equal(backup.action,'slide','second readable CPU supplies the backup');
+  assert.equal(third.action,'idle','third responder stays outside the budget');
+ }
+});
+
+test('Wind/Mud selected-human backup keeps JUMP when the human already counters, is not selected, or no close slide is available',()=>{
+ for(const trick of ['wind','mud'])for(const side of [0,1]){
+  const dir=side===0?1:-1;
+  for(const humanState of [{action:'slide',actionTimer:.3,z:0},{action:'jump',actionTimer:.3,z:22}]){
+   const {g,carrier,target,backup}=fixture(side,trick,.7);
+   Object.assign(target,{i:2,...humanState});Object.assign(backup,{i:3});
+   g.inControl=t=>t===side;g.controlled=[-1,-1];g.controlled[side]=target.i;
+   let elapsed=.7;
+   while(elapsed<1&&!g.jumps){carrier.dribbleHold=elapsed;react.call(g,backup,1/60,aiLevels[3].reaction);elapsed=Math.min(1,elapsed+1/60);}
+   assert.equal(g.slides,0);assert.equal(g.jumps,1,'active human counter keeps backup JUMP');
+  }
+  for(const mode of ['not-selected','far','cooldown','failed']){
+   const {g,carrier,target,backup}=fixture(side,trick,.7);
+   Object.assign(target,{i:2});Object.assign(backup,{i:3});
+   g.inControl=t=>t===side;g.controlled=[-1,-1];g.controlled[side]=mode==='not-selected'?99:target.i;
+   if(mode==='far')backup.x=carrier.x+dir*65;
+   if(mode==='cooldown')backup.cd=.2;
+   if(mode==='failed')g.tackle=()=>false;
+   let elapsed=.7;
+   while(elapsed<1&&!g.jumps&&!g.slides){carrier.dribbleHold=elapsed;react.call(g,backup,1/60,aiLevels[3].reaction);elapsed=Math.min(1,elapsed+1/60);}
+   assert.equal(g.slides,0,mode);assert.equal(g.jumps,1,mode+' keeps JUMP fallback');
+  }
  }
 });
