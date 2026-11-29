@@ -98,7 +98,7 @@ with sync_playwright() as pw:
     const accepted=g.tryMagicTrick(carrier),event=events.find(item=>item.type==='magicTrick');
     out.push({team,trick,steps,targetAction:target.action,backupAction:backup.action,
      targetTimer:target.actionTimer,accepted,countered:event?.countered,ballRetained:g.ball.owner===carrier,
-     targetStun:target.stun,backupJump:backup.action==='jump'&&backup.z>=20});
+     targetStun:target.stun,backupJump:backup.action==='jump'&&backup.jumpCount===1});
    }
    return {out,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }""")
