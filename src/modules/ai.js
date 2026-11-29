@@ -371,13 +371,22 @@ function defensiveCounterpressTrapTarget(team,carrier,players,bounds,primary,sup
   Number.isFinite(carrier.vx)?carrier.vx:0;
  const vy=Number.isFinite(carrier.moveVY)?carrier.moveVY:
   Number.isFinite(carrier.vy)?carrier.vy:0;
- const projectedX=carrier.x+clampTo(vx*.12,-22,22);
- const projectedY=carrier.y+clampTo(vy*.12,-22,22);
+ let leadVX=vx,leadVY=vy;
+ const hasLiveTurn=Number.isFinite(carrier.moveVX)&&Number.isFinite(carrier.moveVY)&&
+  Math.hypot(carrier.moveVX,carrier.moveVY)>=75&&
+  Math.hypot(Number.isFinite(carrier.dx)?carrier.dx:0,Number.isFinite(carrier.dy)?carrier.dy:0)>=.15;
+ if(hasLiveTurn){
+  const turned=carrierTurnAwareVelocity(carrier,vx,vy,.12);
+  leadVX=(vx+turned.x)*.5;
+  leadVY=(vy+turned.y)*.5;
+ }
+ const projectedX=carrier.x+clampTo(leadVX*.12,-22,22);
+ const projectedY=carrier.y+clampTo(leadVY*.12,-22,22);
  const sideDelta=support.y-projectedY;
  const side=Math.abs(sideDelta)>16?Math.sign(sideDelta):(((support.i||0)+team)%2?1:-1);
  const target={
   x:clampTo(projectedX+attackDir*84,xMin+24,xMax-24),
-  y:clampTo(projectedY+side*34+clampTo(vy*.05,-10,10),yMin+24,yMax-24)
+  y:clampTo(projectedY+side*34+clampTo(leadVY*.05,-10,10),yMin+24,yMax-24)
  };
  const forward=attackDir*(target.x-projectedX);
  const targetGap=Math.hypot(target.x-projectedX,target.y-projectedY);

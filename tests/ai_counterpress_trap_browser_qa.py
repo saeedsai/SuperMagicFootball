@@ -34,8 +34,9 @@ with sync_playwright() as pw:
                 const x=game.ball.x,y=game.ball.y;
                 for(const q of game.players)if(q!==carrier&&q!==primary&&q!==support){q.down=true;q.stun=0;q.z=0;}
                 Object.assign(carrier,{x,y,down:false,stun:0,z:0,action:'run',actionTimer:0,
-                    moveVX:dir*80,moveVY:0,aiTimer:0,aiTarget:null,aiFirstTouchTarget:null,
+                    moveVX:0,moveVY:-220,dx:0,dy:1,aiTimer:0,aiTarget:null,aiFirstTouchTarget:null,
                     firstTouchControlTimer:0,cd:1,trickCd:1});
+                carrier.src={...carrier.src,agility:100};
                 Object.assign(primary,{x:x-dir*65,y,down:false,stun:0,z:0,action:'idle',actionTimer:0,
                     moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,cd:1});
                 Object.assign(support,{x:x-dir*120,y:y+70,down:false,stun:0,z:0,action:'idle',actionTimer:0,
@@ -44,8 +45,10 @@ with sync_playwright() as pw:
                 game.ball.pass=false;game.ball.passTarget=null;game.ball.age=0;game.clock=10;
                 game.take(carrier);game.driveAI(support,.016);
                 const fresh={x:support.aiTarget?.x,y:support.aiTarget?.y};
-                game.clock=10.8;game.driveAI(support,.016);
-                rows.push({team,dir,carrierX:x,carrierY:y,fresh,expired:support.aiTarget,
+                carrier.src={...carrier.src,agility:1};support.aiTimer=0;game.driveAI(support,.016);
+                const low={x:support.aiTarget?.x,y:support.aiTarget?.y};
+                game.clock=10.8;support.aiTimer=0;game.driveAI(support,.016);
+                rows.push({team,dir,carrierX:x,carrierY:y,fresh,low,expired:support.aiTarget,
                     buttons:document.querySelectorAll('#touchButtons button[data-act]').length});
             }
             return {rows,teams:SupermagicFootball.teams.length};
@@ -55,10 +58,12 @@ with sync_playwright() as pw:
         for row in result['rows']:
             assert row['buttons']==4,(kind,row)
             assert row['fresh'] and row['fresh']['x'] is not None,(kind,row)
+            assert row['low'] and row['low']['x'] is not None,(kind,row)
             assert row['dir']*(row['fresh']['x']-row['carrierX'])>50,(kind,row)
+            assert row['fresh']['y']>row['low']['y']+12,(kind,row)
             assert abs(row['fresh']['y']-row['carrierY'])<70,(kind,row)
             assert abs(row['expired']['y']-row['carrierY'])>70,(kind,row)
         assert not errors,(kind,errors)
-        print('PASS',kind,'fresh turnover support trap, expiry, mirrored engine, four actions and no JS errors',flush=True)
+        print('PASS',kind,'Agility-aware turnover trap, linear expiry fallback, mirrored engine, four actions and no JS errors',flush=True)
         ctx.close()
     browser.close()

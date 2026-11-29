@@ -199,7 +199,7 @@ test('moving-carrier turn projection does not alter explicit support-target scor
   const result=AI.defensivePressers([primary,first,second],team,carrier,null,supportTarget);
   assert.equal(result.primary,primary,'the close defender remains the primary presser');
   assert.equal(result.support,first,
-   'equal support arrivals retain stable input order when only the carrier's live steering differs');
+   "equal support arrivals retain stable input order when only the carrier's live steering differs");
  }
 });
 

@@ -28,6 +28,33 @@ test('fresh turnover sends the second defender ahead of the carrier to close the
   assert.ok(target.x>=24&&target.x<=1976&&target.y>=24&&target.y<=976);
  }
 });
+test('counterpress trap projects a turning carrier through Agility before shading the outlet',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const s=helperScenario(team);
+  Object.assign(s.carrier,{moveVX:0,moveVY:-220,vx:0,vy:-220,dx:0,dy:1});
+  s.carrier.src.agility=100;
+  const high=AI.defensiveCounterpressTrapTarget(s.defendingTeam,s.carrier,s.players,bounds,
+   s.primary,s.support,.28);
+  s.carrier.src.agility=1;
+  const low=AI.defensiveCounterpressTrapTarget(s.defendingTeam,s.carrier,s.players,bounds,
+   s.primary,s.support,.28);
+  assert.ok(high&&low,JSON.stringify({team,high,low}));
+  assert.ok(high.y>low.y+12,JSON.stringify({team,high,low}));
+  assert.ok(s.dir*(high.x-s.carrier.x)>52&&s.dir*(low.x-s.carrier.x)>52,
+   'both Agility profiles must keep the forward outlet screened');
+  s.carrier.src.agility=100;s.carrier.dx=0;s.carrier.dy=0;
+  const neutral=AI.defensiveCounterpressTrapTarget(s.defendingTeam,s.carrier,s.players,bounds,
+   s.primary,s.support,.28);
+  assert.ok(neutral);
+  assert.equal(neutral.y,s.carrier.y+2,'neutral steering retains the exact linear projection');
+  s.carrier.moveVY=NaN;s.carrier.vy=-220;s.carrier.dx=0;s.carrier.dy=1;
+  const incomplete=AI.defensiveCounterpressTrapTarget(s.defendingTeam,s.carrier,s.players,bounds,
+   s.primary,s.support,.28);
+  assert.ok(incomplete);
+  assert.equal(incomplete.y,neutral.y,'incomplete live movement retains the exact linear projection');
+ }
+});
 test('counterpress is short-lived and rejects remote, unavailable or human-owned defenders',async()=>{
  const {AI}=await loadModules(),s=helperScenario(1);
  const args=[s.defendingTeam,s.carrier,s.players,bounds,s.primary,s.support];
