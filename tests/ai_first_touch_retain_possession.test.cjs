@@ -169,7 +169,8 @@ test('pressured first-touch outlet prefers the receiver with an open next-touch 
 test('second defender shades the most open first-touch settling lane and keeps the midpoint when all lanes are screened',async()=>{
  const ENGINE=await loadEngine(),AI=await loadAI();
  for(const defendingTeam of [0,1]){
-  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,primary,support,passer,intended,field}=f;
+  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,primary,support,field}=f;
+  const passer=game.player(defendingTeam,2),intended=game.player(defendingTeam,5);
   const dir=carrier.t===0?1:-1,bounds={xMin:field.x+24,xMax:field.x+field.w-24,
    yMin:field.y+24,yMax:field.y+field.h-24};
   Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68,hideBallTimer:0});
