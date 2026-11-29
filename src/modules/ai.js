@@ -858,9 +858,28 @@ function attackingThirdManRun(players,team,carrier,primaryRun,humanControlled=nu
   if(vx*dir< -100)continue;
   for(const lane of laneTargets){
    const {target,offset}=lane;
-   const pathLength=Math.hypot(target.x-runner.x,target.y-runner.y);
-   if(pathLength<90||pathLength>600||dir*(target.x-runner.x)<35)continue;
-   const arrival=clampTo(pathLength/420,.14,.48);
+   const routeX=target.x-runner.x,routeY=target.y-runner.y;
+   const pathLength=Math.hypot(routeX,routeY);
+   if(pathLength<90||pathLength>600||dir*routeX<35)continue;
+   // Live approach momentum changes when the runner can reach the pocket.
+   // Preserve the 420-unit/s neutral baseline; aligned momentum shortens arrival,
+   // while a bounded Agility-limited turn adds a small delay for cross-lane runs.
+   const runnerSpeed=Math.hypot(vx,vy);
+   let alongSpeed=0,turnDuration=0;
+   if(runnerSpeed>=75){
+    alongSpeed=(vx*routeX+vy*routeY)/pathLength;
+    const alignment=clampTo(alongSpeed/runnerSpeed,-1,1);
+    const angle=Math.acos(alignment);
+    const rawAgility=runner.src?.agility;
+    const parsedAgility=typeof rawAgility==='number'?rawAgility:
+     typeof rawAgility==='string'&&rawAgility.trim()!==''?Number(rawAgility):NaN;
+    const agility=clampTo(Number.isFinite(parsedAgility)?parsedAgility:50,1,100);
+    turnDuration=angle/(3+agility*.13);
+   }
+   const approachSpeed=clampTo(420+clampTo(alongSpeed,-180,180)*.35,357,483);
+   const baseArrival=clampTo(pathLength/approachSpeed,.14,.48);
+   const arrival=clampTo(baseArrival+Math.min(.18,turnDuration)*.25,.14,.48);
+   const turnPenalty=clampTo(Math.min(baseArrival,turnDuration)*150,0,48);
    let pressure=0,blocked=false;
    for(const defender of defenders){
     const defenderVX=movementVelocity(defender,'x'),defenderVY=movementVelocity(defender,'y');
@@ -894,22 +913,6 @@ function attackingThirdManRun(players,team,carrier,primaryRun,humanControlled=nu
    // Keep the influence bounded so route quality and defensive pressure dominate.
    const laneSpeed=(vx*(target.x-runner.x)+vy*(target.y-runner.y))/pathLength;
    const momentumTieBreak=clampTo(laneSpeed,-180,180)*.05;
-   // A runner already moving across the route needs time to turn before it can
-   // accelerate into this pocket. Agility reduces that bounded delay; genuine
-   // momentum toward the target still wins over a merely high rating.
-   const runnerSpeed=Math.hypot(vx,vy);
-   let turnPenalty=0;
-   if(runnerSpeed>=75){
-    const alignment=clampTo((vx*(target.x-runner.x)+vy*(target.y-runner.y))/
-     (runnerSpeed*pathLength),-1,1);
-    const angle=Math.acos(alignment);
-    const rawAgility=runner.src?.agility;
-    const parsedAgility=typeof rawAgility==='number'?rawAgility:
-     typeof rawAgility==='string'&&rawAgility.trim()!==''?Number(rawAgility):NaN;
-    const agility=clampTo(Number.isFinite(parsedAgility)?parsedAgility:50,1,100);
-    const turnRate=3+agility*.13;
-    turnPenalty=clampTo(Math.min(arrival,angle/turnRate)*150,0,48);
-   }
    const score=pathLength+pressure*120+teammateCrowding*85+homeLanePenalty+
     lanePreferencePenalty+turnPenalty-momentumTieBreak;
    if(!best||score<best.score-1e-9)best={runner,target,score};

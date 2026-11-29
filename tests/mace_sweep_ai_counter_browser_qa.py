@@ -78,7 +78,7 @@ with sync_playwright() as pw:
     backup.src={...backup.src,defence:40};
     g.controlled[1-side]=human.i;g.players=[caster,human,backup];
     g.ball.owner=human;g.ball.x=human.x;g.ball.y=human.y;g.ball.z=0;g.ball.vx=0;g.ball.vy=0;g.ball.vz=0;
-    const events=[];g.emit=(type,data)=>events.push({type,...data});
+    const events=[],originalEmit=g.emit;g.emit=(type,data)=>{events.push({type,...data});return originalEmit.call(g,type,data);};
     const oldRandom=Math.random;Math.random=()=>0;
     const reacted=g.reactToMaceSweep(backup,.1,.09);
     Math.random=oldRandom;
@@ -91,6 +91,7 @@ with sync_playwright() as pw:
       pending:!!caster.maceSweepPending,humanStun:human.stun,ballRetained:g.ball.owner===human}));
     rows.push({side,backupAction:backup.action,casterInterrupted:!!interrupted,
      humanUntouched:human.stun===0,ballRetained:g.ball.owner===human});
+    g.emit=originalEmit;
    }
    return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')

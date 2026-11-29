@@ -162,5 +162,40 @@ with sync_playwright() as pw:
             assert row['neutral']['target']==row['neutral']['nominal'],(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'third-man defender Agility turn-in rejects only the screened pocket; four actions unchanged',flush=True)
+        arrival_rows=page.evaluate("""() => {
+            const game=SupermagicFootball.game,rows=[];
+            for(const team of [0,1]){
+                const dir=team===0?1:-1;
+                const run=moving=>{
+                    game.init({home:0,away:1,mode:'quick',humans:0});
+                    const carrier=game.player(team,3),primary=game.player(team,4),
+                        runner=game.player(team,5),marker=game.player(1-team,3);
+                    const field={x:150,y:155,w:2260.8,h:1220},x=field.x+field.w*.5,y=field.y+field.h*.5;
+                    const nominal={x:x+dir*245,y:y+176};
+                    for(const player of game.players)if(![carrier,primary,runner,marker].includes(player)){
+                        Object.assign(player,{down:true,stun:1.1,invuln:1.1,z:0,action:'idle',actionTimer:0});
+                    }
+                    Object.assign(carrier,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0});
+                    Object.assign(primary,{x:x+dir*40,y:y-110,homeY:y-112,down:false,stun:0,invuln:0,z:0,
+                        action:'run',actionTimer:0,moveVX:0,moveVY:0});
+                    Object.assign(runner,{x:x+dir*45,y:nominal.y,homeY:nominal.y,down:false,stun:0,invuln:0,z:0,
+                        action:'run',actionTimer:0,moveVX:moving?dir*180:0,moveVY:0,aiTimer:1,aiTarget:{x:x+dir*20,y:nominal.y}});
+                    Object.assign(marker,{x:nominal.x+dir*120,y:nominal.y,down:false,stun:0,invuln:0,z:0,
+                        action:'run',actionTimer:0,moveVX:dir*180,moveVY:0,dx:-dir,dy:0});
+                    marker.src={...(marker.src||{}),agility:100};
+                    Object.assign(game.ball,{owner:carrier,x,y,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null});
+                    game.clock=5;game.driveAI(runner,1/60);
+                    return {target:runner.aiTarget,nominal};
+                };
+                rows.push({team,moving:run(true),stationary:run(false)});
+            }
+            return {rows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length};
+        }""")
+        assert arrival_rows['buttons']==4,(kind,arrival_rows)
+        for row in arrival_rows['rows']:
+            assert row['moving']['target']==row['moving']['nominal'],(kind,row,'aligned runner should retain the nominal pocket')
+            assert row['stationary']['target']!=row['stationary']['nominal'],(kind,row,'stationary runner should yield to the marker that arrives first')
+        assert not errors,(kind,errors)
+        print('PASS',kind,'third-man runner arrival projection follows live approach momentum; four actions unchanged',flush=True)
         ctx.close()
     browser.close()

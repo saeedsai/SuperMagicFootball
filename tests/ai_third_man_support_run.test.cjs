@@ -224,3 +224,22 @@ test('third-man lane screening projects an opponent through its Agility-limited 
   assert.deepEqual(neutral?.target,{x:targetX,y:targetY},'neutral steering retains the linear fallback for team '+team);
  }
 });
+
+test('third-man arrival uses live runner momentum before projecting a closing defender',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const {carrier,primary,dir,primaryRun}=fixture(team);
+  const target={x:carrier.x+dir*245,y:carrier.y+176};
+  const runner=player('third',team,carrier.x+dir*45,target.y,{homeY:target.y,moveVX:dir*180,moveVY:0});
+  const marker=player('turning-marker',1-team,target.x+dir*120,target.y,{
+   moveVX:dir*180,moveVY:0,dx:-dir,dy:0,src:{agility:100}
+  });
+  const moving=AI.attackingThirdManRun([carrier,primary,runner,marker],team,carrier,primaryRun,null,bounds);
+  assert.equal(moving?.runner,runner);
+  assert.deepEqual(moving?.target,target,'aligned live momentum reaches the nominal pocket before the marker can close it for team '+team);
+  runner.moveVX=0;
+  const stationary=AI.attackingThirdManRun([carrier,primary,runner,marker],team,carrier,primaryRun,null,bounds);
+  assert.equal(stationary?.runner,runner);
+  assert.notDeepEqual(stationary?.target,target,'stationary arrival gives the turning marker enough time to screen the nominal pocket for team '+team);
+ }
+});
