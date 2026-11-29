@@ -1821,7 +1821,16 @@ class GameEngine{
   if(p.z>=20||alreadyCountering(p))return false;
   if(p.aiWindMudThreat!==threat){p.aiWindMudThreat=threat;p.aiWindMudReaction=Math.max(0,Number(reactionSeconds)||0);}
   p.aiWindMudReaction=Math.max(0,(p.aiWindMudReaction||0)-Math.max(0,dt||0));
-  if(p.aiWindMudReaction<=1e-9){p.aiWindMudReaction=Infinity;return this.jump(p);}
+  if(p.aiWindMudReaction<=1e-9){
+   // Let the nearest close responder use SHOOT only when its 0.48s slide
+   // can remain active through Wind/Mud's one-second resolver. The backup
+   // keeps the existing JUMP response and preserves the two-defender budget.
+   const closePrimary=rivals[0]===p&&distance(carrier,p)<=64&&p.cd<=0;
+   if(closePrimary&&Number(carrier.dribbleHold)<.55){p.aiWindMudReaction=0;return false;}
+   p.aiWindMudReaction=Infinity;
+   if(closePrimary&&this.tackle(p,true))return true;
+   return this.jump(p);
+  }
   return false;
  }
 

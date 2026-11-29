@@ -9,32 +9,60 @@ const react=vmMethod('reactToWindMudTrick');
 function vmMethod(name){return require('node:vm').runInNewContext('({'+methodSource(name)+'})',{distance:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)})[name];}
 function fixture(side,trick,hold=.35){
  const carrier={t:1-side,keeper:false,src:{magicTrick:trick},x:300,y:240,dribbleHold:hold};
- const target={t:side,keeper:false,src:{},x:side===0?350:250,y:240,z:0,face:side===0?-1:1,stun:0,action:'idle',actionTimer:0};
- const backup={t:side,keeper:false,src:{},x:side===0?360:240,y:240,z:0,face:side===0?-1:1,stun:0,action:'idle',actionTimer:0};
- const third={t:side,keeper:false,src:{},x:side===0?370:230,y:240,z:0,face:side===0?-1:1,stun:0,action:'idle',actionTimer:0};
- const g={ball:{owner:carrier},players:[carrier,target,backup,third],jumps:0,jump(p){this.jumps++;p.z=22;p.action='jump';p.actionTimer=.28;return true}};
+ const target={t:side,keeper:false,src:{},x:side===0?350:250,y:240,z:0,face:side===0?-1:1,stun:0,cd:0,action:'idle',actionTimer:0};
+ const backup={t:side,keeper:false,src:{},x:side===0?360:240,y:240,z:0,face:side===0?-1:1,stun:0,cd:0,action:'idle',actionTimer:0};
+ const third={t:side,keeper:false,src:{},x:side===0?370:230,y:240,z:0,face:side===0?-1:1,stun:0,cd:0,action:'idle',actionTimer:0};
+ const g={ball:{owner:carrier},players:[carrier,target,backup,third],jumps:0,slides:0,
+  jump(p){this.jumps++;p.z=22;p.action='jump';p.actionTimer=.28;return true;},
+  tackle(p,slide){if(!slide||p.cd>0||p.stun>0)return false;this.slides++;p.action='slide';p.actionTimer=.48;p.cd=.68;return true;}};
  return{g,carrier,target,backup,third};
 }
-test('CPU counters Wind and Mud holds at difficulty timing for either team and 30/60/120Hz',()=>{
+test('CPU counters Wind and Mud with the nearest close SHOOT-slide after difficulty timing for either team and 30/60/120Hz',()=>{
  for(const trick of ['wind','mud'])for(const side of [0,1])for(const fps of [30,60,120])for(const level of [1,2,3,4]){
   const {g,carrier,target,backup}=fixture(side,trick),dt=1/fps,reaction=aiLevels[level].reaction;
-  let elapsed=0,jumpedAt=null;
-  while(elapsed<1){elapsed=Math.min(1,elapsed+dt);carrier.dribbleHold=elapsed;react.call(g,target,dt,reaction);if(g.jumps){jumpedAt=elapsed;break;}}
-  assert.ok(jumpedAt!==null&&jumpedAt<1,`${trick}, team ${side}, ${fps}Hz, ${aiLevels[level].name} should jump before cast`);
-  assert.equal(target.action,'jump');assert.equal(backup.action,'idle','only selected nearest defender reacts');
+  let elapsed=0,slideAt=null;
+  while(elapsed<1&&!g.slides&&!g.jumps){
+   elapsed=Math.min(1,elapsed+dt);carrier.dribbleHold=elapsed;
+   react.call(g,target,dt,reaction);
+   if(g.slides)slideAt=elapsed;
+  }
+  assert.ok(slideAt!==null&&slideAt>=.55&&slideAt<1,`${trick}, team ${side}, ${fps}Hz, ${aiLevels[level].name} must slide only with enough cast time`);
+  assert.equal(g.slides,1);assert.equal(g.jumps,0);assert.equal(target.action,'slide');
+  assert.equal(target.actionTimer,.48);assert.equal(backup.action,'idle','only the nearest responder uses the slide');
  }
 });
 test('Rookie, out-of-range, wrong-trick, already-slowed Mud target, and active human counters are preserved',()=>{
  for(const trick of ['wind','mud'])for(const side of [0,1]){
-  const rookie=fixture(side,trick);for(let i=0;i<60;i++){rookie.carrier.dribbleHold=(i+1)/60;react.call(rookie.g,rookie.target,1/60,aiLevels[0].reaction);}assert.equal(rookie.g.jumps,0,'Rookie does not get a pre-cast jump');
+  const rookie=fixture(side,trick);for(let i=0;i<60;i++){rookie.carrier.dribbleHold=(i+1)/60;react.call(rookie.g,rookie.target,1/60,aiLevels[0].reaction);}assert.equal(rookie.g.jumps,0,'Rookie does not get a pre-cast jump');assert.equal(rookie.g.slides,0,'Rookie reaction remains later than the cast');
   const far=fixture(side,trick,.7);far.target.x=far.carrier.x+(trick==='wind'?120:100)*(side===0?1:-1);react.call(far.g,far.target,.02,.09);assert.equal(far.g.jumps,0,'strict radius edge is outside');
   const wrong=fixture(side,trick,.7);wrong.carrier.src.magicTrick='banana';react.call(wrong.g,wrong.target,.02,.09);assert.equal(wrong.g.jumps,0);
   if(trick==='mud'){const slowed=fixture(side,trick,.7);slowed.target.mudSlowTimer=.2;react.call(slowed.g,slowed.target,.02,.09);assert.equal(slowed.g.jumps,0);}
   for(const state of [{action:'slide',actionTimer:.2,z:0},{action:'jump',actionTimer:.2,z:22}]){const counter=fixture(side,trick,.7);Object.assign(counter.target,state);react.call(counter.g,counter.target,.02,.09);assert.equal(counter.g.jumps,0);}
  }
 });
+test('Wind/Mud retains JUMP outside the close lane, on cooldown and after failed slide dispatch',()=>{
+ for(const trick of ['wind','mud'])for(const side of [0,1]){
+  const dir=side===0?1:-1;
+  for(const mode of ['far','cooldown','failed']){
+   const {g,carrier,target}=fixture(side,trick);
+   if(mode==='far')target.x=carrier.x+dir*65;
+   if(mode==='cooldown')target.cd=.2;
+   let attempts=0;
+   if(mode==='failed')g.tackle=()=>{attempts++;return false;};
+   let elapsed=0;
+   while(elapsed<1&&!g.jumps&&!g.slides){
+    elapsed=Math.min(1,elapsed+1/60);carrier.dribbleHold=elapsed;
+    react.call(g,target,1/60,aiLevels[3].reaction);
+   }
+   assert.equal(g.jumps,1,trick+', team '+side+', '+mode+' must retain JUMP fallback');
+   assert.equal(g.slides,0);
+   assert.equal(attempts,mode==='failed'?1:0);
+  }
+ }
+});
 test('Wind/Mud AI counter runs before ordinary tactics and matches the shared four-button counter rules',()=>{
  assert.match(engine,/this\.reactToWindMudTrick\(p,dt,ai\.reaction\)\|\|p\.aiWindMudThreat/);
+ const reaction=methodSource('reactToWindMudTrick');assert.match(reaction,/rivals\[0\]===p&&distance\(carrier,p\)<=64&&p\.cd<=0/);assert.match(reaction,/Number\(carrier\.dribbleHold\)<\.55/);assert.match(reaction,/this\.tackle\(p,true\)/);
  const trick=methodSource('tryMagicTrick');assert.match(trick,/fieldTrickSlid=fieldTrick&&rivals\.some\(q=>distance\(p,q\)<radius&&q\.action==='slide'/);assert.match(trick,/fieldTrickJumped=fieldTrick&&rivals\.some\(q=>distance\(p,q\)<radius&&q\.action==='jump'/);
 });
 
