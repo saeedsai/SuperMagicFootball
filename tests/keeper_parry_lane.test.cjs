@@ -116,3 +116,50 @@ test('shot-impact pending/rise and explicit shot-down/get-up poses do not bias t
   assert.equal(helper(keeper(0),[player],-1),-1,JSON.stringify(player));
  }
 });
+
+
+function teammate(id,t,x,y,extra={}){
+ return {t,keeper:false,x,y,z:0,stun:0,down:false,action:'idle',actionTimer:0,
+  slideTimer:0,moveVX:0,moveVY:0,shotImpactKnockdownPending:0,
+  shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,src:{id},...extra};
+}
+test('keeper parry favors a reachable teammate when both rebound corridors are safe',()=>{
+ for(const team of [0,1]){
+  const k=keeper(team),dir=team===0?1:-1;
+  const outlet=teammate('outlet-'+team,team,k.x+dir*145,k.y+110);
+  assert.equal(helper(k,[outlet],-1),1,
+   'a teammate near the alternate second-ball pocket should beat the shot-angle tie (team '+team+')');
+ }
+});
+test('keeper teammate outlet preference never overrides a clearly safer opponent-free corridor',()=>{
+ for(const team of [0,1]){
+  const k=keeper(team),dir=team===0?1:-1;
+  const outlet=teammate('outlet-'+team,team,k.x+dir*145,k.y+110);
+  const marker=rival(k.x+dir*120,k.y+58,{t:1-team});
+  assert.equal(helper(k,[outlet,marker],-1),-1,
+   'the shot-angle corridor stays selected when the teammate lane is clearly screened (team '+team+')');
+ }
+});
+test('keeper outlet support projects a grounded teammate through its bounded live movement',()=>{
+ for(const team of [0,1]){
+  const k=keeper(team),dir=team===0?1:-1;
+  const outlet=teammate('moving-outlet-'+team,team,k.x+dir*145,k.y+260,
+   {moveVX:0,moveVY:-300,dx:0,dy:-1});
+  assert.equal(helper(k,[outlet],-1),1,
+   'a moving teammate can reach the projected rebound pocket within 0.42 seconds (team '+team+')');
+ }
+});
+test('unavailable, airborne, recovering and distant teammates do not bias a parry',()=>{
+ const k=keeper(0),base={x:k.x+145,y:k.y+110};
+ const inactive=[
+  {down:true},{stun:.2},{z:19},{action:'shotDown'},{action:'shotGetUp'},
+  {action:'slide',actionTimer:.3},{action:'hurt',actionTimer:.3},
+  {shotImpactKnockdownPending:.2},{shotImpactKnockdownTimer:.2},{shotImpactRiseTimer:.2}
+ ];
+ for(const patch of inactive){
+  const q=teammate('inactive',0,base.x,base.y,patch);
+  assert.equal(helper(k,[q],-1),-1,JSON.stringify(patch));
+ }
+ const distant=teammate('distant',0,base.x,k.y+260);
+ assert.equal(helper(k,[distant],-1),-1,'a teammate outside the 170-unit projected pocket is ignored');
+});

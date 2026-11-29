@@ -103,7 +103,33 @@ with sync_playwright() as pw:
     turnRows.push({side,kind:'neutral-fallback',...runTurn(side,100,false)});
     lateRows.push({side,kind:'late-arriving-runner',...runLateRunner(side)});
    }
-   return {rows,turnRows,lateRows,teams:SupermagicFootball.teams.filter(team=>
+   const outletRows=[];
+   const runOutlet=(side,blocked)=>{
+    g.init({home:0,away:9,humans:0,mode:'quick',options:{...g.options,weather:'Clear'}});
+    g.matchState='paused';g.cooldown=0;
+    const k=g.player(side,0),mate=g.player(side,3),marker=g.player(1-side,3);
+    const dir=side===0?1:-1,goalY=765;
+    Object.assign(k,{x:side===0?255:2305,y:goalY,z:0,stun:0,down:false,
+     action:'idle',actionTimer:0,diveCooldown:0,diveIntentCooldown:0,
+     diveIntentPending:false,moveVX:0,moveVY:0,fatigue:.1});
+    Object.assign(k.src,{gkSkill:55,gkDiving:65});
+    for(const q of g.players)if(q!==k&&q!==mate&&q!==marker)
+     Object.assign(q,{down:true,stun:1,action:'idle',actionTimer:0});
+    Object.assign(mate,{x:k.x+dir*145,y:goalY+110,z:0,stun:0,down:false,
+     action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0});
+    Object.assign(marker,{x:k.x+dir*120,y:goalY+58,z:0,stun:blocked?0:1,
+     down:!blocked,action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0});
+    Object.assign(g.ball,{owner:null,attacker:1-side,lastTouchTeam:1-side,
+     x:k.x+dir*24,y:goalY-50,z:0,vx:-dir*2500,vy:0,vz:0,power:60,
+     ordinaryShot:true,shot:null,strike:null,age:.2,canCollect:0,trail:[],pass:false});
+    const parried=g.tryKeeperDive(k,false);
+    return {side,blocked,parried,vy:g.ball.vy};
+   };
+   for(const side of [0,1]){
+    outletRows.push(runOutlet(side,false));
+    outletRows.push(runOutlet(side,true));
+   }
+   return {rows,turnRows,lateRows,outletRows,teams:SupermagicFootball.teams.filter(team=>
      !['concept_demo','crown_royals_reference'].includes(team.group)).length,
      buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }""")
@@ -127,6 +153,13 @@ with sync_playwright() as pw:
   assert len(result['lateRows'])==2,(kind,result)
   for row in result['lateRows']:
    assert row['parried'] and row['vy']<0,(kind,row)
-  print('PASS',kind,'parry turn-read and late-arriving runner: bounded approach redirects; 223 teams and four actions',flush=True)
+  assert.equal(result['outletRows'].length,4,(kind,result))
+  for row in result['outletRows']:
+   assert row['parried'],(kind,row)
+   if row['blocked']:
+    assert row['vy']<0,(kind,row)
+   else:
+    assert row['vy']>0,(kind,row)
+  print('PASS',kind,'parry turn-read, teammate outlet and late-arrival safety: 223 teams and four actions',flush=True)
   ctx.close()
  browser.close()

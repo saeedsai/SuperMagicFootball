@@ -476,12 +476,8 @@ function keeperParrySide(keeper,players,shotOffset){
       q.action==='shotDown'||q.action==='shotGetUp'||
       (q.action==='hurt'&&(q.actionTimer||0)>0)||
       (q.z||0)>28||!Number.isFinite(q.x)||!Number.isFinite(q.y)||
-      // A runner just outside the current neighborhood may still enter it within the maximum per-axis lead.
       distance(keeper,q)>360+Math.SQRT2*150)continue;
    consider(q.x,q.y);
-   // A parry travels into this corridor over the next few tenths of a second.
-   // Include bounded runner projections so a currently-open lane is not chosen
-   // when an active attacker is already closing into it.
    const velocity=axis=>{
     const actual=axis==='x'?q.moveVX:q.moveVY;
     if(Number.isFinite(actual))return actual;
@@ -493,9 +489,7 @@ function keeperParrySide(keeper,players,shotOffset){
     const turnSeconds=Math.min(seconds,.18);
     const turned=defensiveCarrierTurnVelocity(q,vx,vy,turnSeconds);
     if(turned.x===vx&&turned.y===vy){
-     // Preserve the exact legacy projection for neutral/invalid input and slow movement.
-     consider(q.x+clamp(vx*seconds,-150,150),
-      q.y+clamp(vy*seconds,-150,150));
+     consider(q.x+clamp(vx*seconds,-150,150),q.y+clamp(vy*seconds,-150,150));
      continue;
     }
     const remaining=seconds-turnSeconds;
@@ -506,8 +500,53 @@ function keeperParrySide(keeper,players,shotOffset){
   }
   return clearance;
  };
+ const nearestTeammateGap=side=>{
+  const reboundSpeed=115+Math.abs(Number.isFinite(shotOffset)?shotOffset:0)*4;
+  const endX=keeper.x+forward*150;
+  const endY=clamp(keeper.y+side*clamp(reboundSpeed*.42,45,150),F.y+24,F.y+F.h-24);
+  const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
+  let nearest=Infinity;
+  for(const q of players||[]){
+   if(!q||q===keeper||q.t!==keeper.t||q.keeper||q.down||
+      !timerClear(q.stun)||!timerClear(q.slideTimer)||
+      !timerClear(q.shotImpactKnockdownPending)||
+      !timerClear(q.shotImpactKnockdownTimer)||!timerClear(q.shotImpactRiseTimer)||
+      q.action==='shotDown'||q.action==='shotGetUp'||
+      ((q.action==='slide'||q.action==='hurt')&&(Number(q.actionTimer)||0)>0)||
+      !Number.isFinite(q.x)||!Number.isFinite(q.y))continue;
+   const height=q.z==null?0:Number(q.z);
+   if(!Number.isFinite(height)||height<0||height>18)continue;
+   const forwardGap=(q.x-keeper.x)*forward;
+   if(forwardGap<35||forwardGap>420)continue;
+   const velocity=axis=>{
+    const actual=axis==='x'?q.moveVX:q.moveVY;
+    if(Number.isFinite(actual))return actual;
+    const legacy=axis==='x'?q.vx:q.vy;
+    return Number.isFinite(legacy)?legacy:0;
+   };
+   const vx=velocity('x'),vy=velocity('y'),speed=Math.hypot(vx,vy);
+   const steeringX=Number.isFinite(q.dx)?q.dx:0,steeringY=Number.isFinite(q.dy)?q.dy:0;
+   let leadX=clamp(vx*.42,-150,150),leadY=clamp(vy*.42,-150,150);
+   if(speed>=75&&Math.hypot(steeringX,steeringY)>=.15){
+    const turnSeconds=.18,remaining=.42-turnSeconds;
+    const turned=defensiveCarrierTurnVelocity(q,vx,vy,turnSeconds);
+    leadX=clamp((vx+turned.x)*.5*turnSeconds+turned.x*remaining,-150,150);
+    leadY=clamp((vy+turned.y)*.5*turnSeconds+turned.y*remaining,-150,150);
+   }
+   nearest=Math.min(nearest,Math.hypot(q.x+leadX-endX,q.y+leadY-endY));
+  }
+  return nearest;
+ };
  const current=laneClearance(preferred),alternate=laneClearance(-preferred);
- return alternate>current+24?-preferred:preferred;
+ const selected=alternate>current+24?-preferred:preferred;
+ const other=-selected;
+ const selectedClearance=selected===preferred?current:alternate;
+ const otherClearance=other===preferred?current:alternate;
+ if(otherClearance>=selectedClearance-24){
+  const selectedSupport=nearestTeammateGap(selected),otherSupport=nearestTeammateGap(other);
+  if(otherSupport<=170&&otherSupport+45<selectedSupport)return other;
+ }
+ return selected;
 }
 function keeperDistributionReceiverReady(receiver){
  if(!receiver||receiver.keeper||receiver.down)return false;
