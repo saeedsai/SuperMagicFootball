@@ -28,7 +28,9 @@ test('keeper dive vector scales the torso to lateral and forward shot offset in 
   assert.ok(Math.abs(rearward.x)<Math.abs(centered.x));
   const narrow=ARTPOSE.keeperPose('keeperDive',.6,.1,.2,face,face);
   assert.ok(Math.abs(narrow.y-4)<Math.abs(forward.y-4),'central saves use a more compact lateral lean');
-  assert.ok(Math.abs(rearward.angle)<Math.abs(centered.angle));
+  assert.ok(Math.abs(rearward.angle-centered.angle)>.1);
+  assert.equal(Math.sign(rearward.angle-centered.angle),-Math.sign(face),
+   'mirrored goal facings reverse the forward/rearward lean delta');
   const recover=ARTPOSE.keeperPose('keeperRecover',0,.34,1,face,face);
   assert.ok(Math.abs(recover.x-forward.x)<1e-9&&Math.abs(recover.y-forward.y)<1e-9&&
    Math.abs(recover.angle-forward.angle)<1e-9,'recovery begins at the exact vector-aware dive endpoint');
