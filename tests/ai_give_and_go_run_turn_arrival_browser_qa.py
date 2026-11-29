@@ -80,7 +80,7 @@ SCENARIO=r"""() => {
    expected:receiver.src.id,run:carrier.aiGiveAndGoRun||null,center});
  }
  return {rows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length,
-  teams:app.teams?.length};
+  teams:app.teams?.filter(t=>!['concept_demo','crown_royals_reference'].includes(t.group)).length};
 }"""
 
 with sync_playwright() as pw:
