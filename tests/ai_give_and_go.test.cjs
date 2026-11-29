@@ -285,3 +285,52 @@ test('give-and-go return pass leads through the returning runner Agility-limited
    'invalid input preserves the exact previous lead for team '+team);
  }
 });
+
+
+test('engine starts a safe midfield give-and-go from an ordinary support pass in both directions',async()=>{
+ const {ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const game=new ENGINE.GameEngine({halfSeconds:120});
+  game.init({home:0,away:1,mode:'quick',humans:0});
+  game.cpuLevel=()=>4;
+  const field=ENGINE.WORLD.field,dir=team===0?1:-1;
+  const carrier=game.players.find(p=>p.t===team&&p.i===3);
+  const receiver=game.players.find(p=>p.t===team&&p.i===4);
+  assert.ok(carrier&&receiver,'canonical midfield players must exist');
+  const center=field.y+field.h/2;
+  const carrierX=team===0?field.x+field.w*.35:field.x+field.w*.65;
+  for(const q of game.players){
+   Object.assign(q,{down:q!==carrier&&q!==receiver,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+    slideTimer:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
+    aiAssistTarget:null,aiGiveAndGoRun:null,firstTouchControlTimer:0});
+   if(q!==carrier&&q!==receiver){
+    q.x=team===0?field.x+field.w*.90:field.x+field.w*.10;
+    q.y=field.y+70+(q.i%5)*34;
+   }
+  }
+  Object.assign(carrier,{x:carrierX,y:center,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+   cd:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,aiGiveAndGoRun:null,trickCd:10,fatigue:0,breath:1,
+   firstTouchControlTimer:0,firstTouchOutletUntil:0,firstTouchOutletReadTimer:0,
+   dx:dir,dy:0,face:dir,moveVX:0,moveVY:0});
+  Object.assign(receiver,{x:carrierX+dir*160,y:center+112,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiTimer:1,aiTarget:null,aiAssistTarget:null,
+   moveVX:0,moveVY:0,dx:0,dy:0,firstTouchControlTimer:0,
+   homeX:carrierX+dir*160,homeY:center+112});
+  Object.assign(game.ball,{owner:carrier,attacker:team,passTarget:null,x:carrier.x,y:carrier.y,z:0,
+   vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
+  game.matchState='play';game.clock=10;game.cooldown=0;
+  const events=[];game.onEvent=event=>events.push(event);
+  const originalRandom=Math.random,rolls=[0,.5,.5];let rollIndex=0;
+  try{Math.random=()=>rolls[rollIndex++]??.5;game.driveAI(carrier,1/60);}
+  finally{Math.random=originalRandom;}
+  const intent=carrier.aiGiveAndGoRun;
+  const event=events.slice().reverse().find(item=>item?.type==='passIntent'&&item.player===carrier.src.id);
+  assert.equal(game.ball.owner,null,'the ordinary support pass must enter live ball flight');
+  assert.equal(game.ball.passTarget,receiver.src.id,'the support runner must receive the first pass');
+  assert.equal(event?.mode,'giveAndGoStart','the pass must be marked as a midfield one-two');
+  assert.equal(intent?.receiverId,receiver.src.id,'the original passer reserves the return receiver');
+  assert.ok(dir*(intent.target.x-receiver.x)>=70,'the return run stays forward of the receiver');
+  assert.ok(Math.abs(intent.target.y-receiver.y)>=60,'the return run uses a diagonal pocket');
+  assert.ok(intent.expires>game.clock,'the runtime intent has a bounded live expiry');
+ }
+});

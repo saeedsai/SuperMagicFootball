@@ -1188,7 +1188,7 @@ class GameEngine{
   const mates=this.players.filter(q=>q.t===p.t&&q!==p&&!q.stun&&!excludedTargets.includes(q)&&(!q.keeper||p.keeper));
   const directed=opts.direction&&Math.hypot(opts.direction.x||0,opts.direction.y||0)>.16;
   const preferred=opts.supportRun===true?opts.preferredTarget:null;
-  const preferredPoint=(opts.throughBall===true||opts.cutback===true||opts.goalmouth===true||opts.giveAndGoReturn===true)&&opts.preferredPoint&&
+  const preferredPoint=(opts.throughBall===true||opts.cutback===true||opts.goalmouth===true||opts.giveAndGoReturn===true||opts.giveAndGoStart===true)&&opts.preferredPoint&&
    Number.isFinite(opts.preferredPoint.x)&&Number.isFinite(opts.preferredPoint.y)?opts.preferredPoint:null;
   const preferredValid=preferred&&mates.includes(preferred)&&preferred.t===p.t&&!preferred.keeper&&
    Number.isFinite(preferred.x)&&Number.isFinite(preferred.y)&&!preferred.down&&
@@ -1219,7 +1219,7 @@ class GameEngine{
    if(preferredPoint){
     // Through balls and goalmouth square passes aim at an explicit bounded
     // receiving point instead of relying on the ordinary support-run lead.
-    aimX=preferredPoint.x-p.x+ex;aimY=preferredPoint.y-p.y+ey;kind=opts.giveAndGoReturn===true?'giveAndGoReturn':opts.cutback===true?'cutback':'throughBall';if(opts.goalmouth===true)kind='goalmouth';
+    aimX=preferredPoint.x-p.x+ex;aimY=preferredPoint.y-p.y+ey;kind=opts.giveAndGoStart===true?'giveAndGoStart':opts.giveAndGoReturn===true?'giveAndGoReturn':opts.cutback===true?'cutback':'throughBall';if(opts.goalmouth===true)kind='goalmouth';
    }else{
     kind='supportRun';
     const leadSeconds=clamp(distance(p,target)/1400,.12,.35);
@@ -1244,7 +1244,7 @@ class GameEngine{
   this.freeBall(p,aimX,aimY,speed,{power:5,z:p.z+8,vz:cross?245:long?160:(opts.cutback===true||opts.giveAndGoReturn===true)?32:!opts.human&&wide?105:65,pass:true});
   this.ball.passTarget=target?.src.id||null;
   const returnPoint=opts.giveAndGoRun?.target;
-  if(opts.human!==true&&opts.goalmouth===true&&preferredValid&&target===preferred&&target.src?.id&&
+  if(opts.human!==true&&(opts.goalmouth===true||opts.giveAndGoStart===true)&&preferredValid&&target===preferred&&target.src?.id&&
    returnPoint&&Number.isFinite(returnPoint.x)&&Number.isFinite(returnPoint.y)){
    this.clock=Number.isFinite(this.clock)?this.clock:0;
    p.aiGiveAndGoRun={receiverId:target.src.id,
@@ -1253,7 +1253,7 @@ class GameEngine{
   }else if(p.aiGiveAndGoRun)p.aiGiveAndGoRun=null;
   this.emit('passIntent',{team:p.t,player:p.src.id,mode:kind,holdSeconds:hold,
    direction:directed?{x:opts.direction.x,y:opts.direction.y}:null,
-   target:target?.src.id||null,speed,loft:cross?'cross':long?'long':opts.giveAndGoReturn===true?'giveAndGoReturn':opts.cutback===true?'cutback':opts.goalmouth===true?'goalmouth':preferredPoint?'through':'short'});
+   target:target?.src.id||null,speed,loft:cross?'cross':long?'long':opts.giveAndGoStart===true?'giveAndGoStart':opts.giveAndGoReturn===true?'giveAndGoReturn':opts.cutback===true?'cutback':opts.goalmouth===true?'goalmouth':preferredPoint?'through':'short'});
   // Do not steal control before a receiver actually controls the ball.
   // Pause defensive auto-switch briefly while the pass is in flight.
   if(opts.human&&this.inControl(p.t))this.manualSwitchGrace[p.t]=Math.max(this.manualSwitchGrace[p.t]||0,1.25);
@@ -3955,6 +3955,13 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
   const firstTouchOutlet=firstTouchOutletWindow&&!firstTouchControl&&owner===p?
    attackingFirstTouchOutlet(this.players,t,p,
     {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24}):null;
+  // Reuse the validated return-run geometry for ordinary midfield support passes.
+  // Specialist cutbacks, through balls, goalmouths and third-man options retain priority.
+  const midfieldGiveAndGoRun=owner===p&&!!supportRunPass&&supportPassTarget===supportRunPass&&
+   !supportCutback&&!supportThroughBall&&!supportGoalmouth&&!thirdManThroughBall&&!thirdManPass&&
+   !giveAndGoReturn&&!firstTouchOutlet?
+   attackingGiveAndGoRun(this.players,t,p,supportRunPass,
+    {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24}):null;
   // Exclude a rejected ordinary support runner only when no independently
   // validated cutback, give-and-go, goalmouth, third-man or first-touch option
   // selects that same teammate. A safe specialist pass must keep its receiver.
@@ -4012,7 +4019,7 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     const lanePressure=attackingShotLanePressureDistance(p,this.players,t===0?F.x+F.w:F.x,WORLD.goalTop,WORLD.goalBottom);
     const finishingPressure=Math.min(nearestDefender,lanePressure);
     const finishChance=SHOTFEEL.aiFinishingPriority(goalDistance,finishingPressure,stat(p,'shootAccuracy'),ai.shootRate)*tactical.shoot;
-    const passOptions=supportCutback?{preferredTarget:supportCutback.runner,supportRun:true,cutback:true,preferredPoint:supportCutback.target}:supportThroughBall?{preferredTarget:supportThroughBall.runner,supportRun:true,throughBall:true,preferredPoint:supportThroughBall.target}:supportGoalmouth?{preferredTarget:supportGoalmouth.runner,supportRun:true,goalmouth:true,preferredPoint:supportGoalmouth.target,...(giveAndGoRun?{giveAndGoRun}:{})}:thirdManThroughBall?.runner===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,throughBall:true,preferredPoint:thirdManThroughBall.target}:thirdManPass&&thirdManPass===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,preferredPoint:thirdManRun.target}:supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true}:{};
+    const passOptions=supportCutback?{preferredTarget:supportCutback.runner,supportRun:true,cutback:true,preferredPoint:supportCutback.target}:supportThroughBall?{preferredTarget:supportThroughBall.runner,supportRun:true,throughBall:true,preferredPoint:supportThroughBall.target}:supportGoalmouth?{preferredTarget:supportGoalmouth.runner,supportRun:true,goalmouth:true,preferredPoint:supportGoalmouth.target,...(giveAndGoRun?{giveAndGoRun}:{})}:thirdManThroughBall?.runner===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,throughBall:true,preferredPoint:thirdManThroughBall.target}:thirdManPass&&thirdManPass===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,preferredPoint:thirdManRun.target}:midfieldGiveAndGoRun?{preferredTarget:supportPassTarget,supportRun:true,giveAndGoStart:true,preferredPoint:midfieldGiveAndGoRun.target,giveAndGoRun:midfieldGiveAndGoRun}:supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true}:{};
     if(unsafeSupportReceiver)passOptions.excludeTargets=[unsafeSupportReceiver];
     if(!firstTouchControl&&p.cd<=0&&nearGoal&&Math.random()<finishChance){this.shoot(p,Math.random()<ai.superRate)}
     else if(!firstTouchControl&&p.cd<=0&&giveAndGoReturn&&Math.random()<ai.passRate*tactical.pass*.78){
@@ -4024,6 +4031,7 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
      if(this.pass(p,false,false,{preferredTarget:firstTouchOutlet.runner,supportRun:true}))p.aiFirstTouchOutletUntil=0;
     }
     else if(!firstTouchControl&&p.cd<=0&&pressured&&p.trickCd<=0&&Math.random()<(.04+ai.anticipation*.62)&&this.tryDribbleTrick(p,true)){}
+    else if(!firstTouchControl&&p.cd<=0&&midfieldGiveAndGoRun&&Math.random()<ai.passRate*tactical.pass*.24){this.pass(p,false,false,passOptions)}
     // A clear byline cutback is a deliberate chance-creation option, not only an
     // emergency pass after a defender reaches the carrier. Keep finishing first
     // and scale this early release with the CPU pass tendency and team tactic.
