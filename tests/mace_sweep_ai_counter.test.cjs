@@ -31,7 +31,7 @@ const norm=(x,y)=>{const d=Math.hypot(x,y)||1;return{x:x/d,y:y/d};};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const resolve=method('resolveMaceSweep',{fieldAbility,stat,maceSweepDefensiveRead,clamp,norm,distance,
  F:mechanics.world.field,abilityLevel:()=>2,levelModifiers:()=>({stun:1}),maceSweepTargetReady,impactStun:()=>.8});
-const react=method('reactToMaceSweep',{fieldAbility,maceSweepDefensiveRead,maceSweepTargetReady,defenderFacesCarrier2D});
+const react=method('reactToMaceSweep',{fieldAbility,maceSweepDefensiveRead,maceSweepTargetReady,defenderFacesCarrier2D,distance});
 function backupSetup(side=0,patch={}){
  const face=side===0?1:-1,defendingTeam=1-side;
  const caster={t:side,i:2,x:1100,y:620,face,z:0,stun:0,invuln:0,cd:0,action:'defenceSuper',actionTimer:.24,
