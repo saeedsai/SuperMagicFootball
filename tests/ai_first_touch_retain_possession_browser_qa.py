@@ -231,5 +231,56 @@ with sync_playwright() as pw:
   assert not errors,(kind,errors)
   print('PASS',kind,'first-touch outlet respects outfield Agility turn-in while preserving low/neutral/away fallback on both teams',flush=True)
   print('PASS',kind,'retains possession, rejects a future-lead blocked outlet, resumes ordinary passing after expiry, mirrored sides, no JavaScript errors',flush=True)
+  through_ball=page.evaluate("""() => {
+   const g=SupermagicFootball.game,rows=[],field={x:0,y:0,w:2260.8,h:1530};
+   const setup=(defendingTeam,timer,humans=0)=>{
+    const attackingTeam=1-defendingTeam,dir=attackingTeam===0?1:-1;
+    g.init({home:0,away:1,mode:'quick',humans});
+    const carrier=g.player(attackingTeam,3),runner=g.player(attackingTeam,4),
+     primary=g.player(defendingTeam,3),support=g.player(defendingTeam,4),
+     passer=g.player(defendingTeam,2),intended=g.player(defendingTeam,5),
+     x=field.x+field.w*.52,y=field.y+field.h*.5,keep=new Set([carrier,runner,primary,support,passer,intended]);
+    for(const q of g.players)if(!keep.has(q)&&!q.keeper){q.down=true;q.stun=0;q.z=0;}
+    Object.assign(carrier,{x,y,down:false,stun:0,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,
+     aiTimer:0,aiTarget:null,aiAssistTarget:null,aiGiveAndGoRun:null,cd:0,trickCd:1});
+    Object.assign(runner,{x:x+dir*100,y:y+240,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+     slideTimer:0,moveVX:dir*200,moveVY:-160,dx:dir,dy:-.8,aiTimer:0,aiTarget:null,aiAssistTarget:null,
+     firstTouchControlTimer:0});
+    Object.assign(primary,{x:x+dir*55,y:y-78,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+     slideTimer:0,moveVX:0,moveVY:0,aiTarget:null,cd:1});
+    Object.assign(support,{x:x-dir*150,y:y+20,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+     slideTimer:0,moveVX:0,moveVY:0,aiTarget:null,cd:1});
+    Object.assign(passer,{x:x-dir*300,y:y-300,down:true,stun:0,z:0});
+    Object.assign(intended,{x:x-dir*200,y:y+300,down:true,stun:0,z:0});
+    g.clock=10;g.take(carrier);
+    Object.assign(carrier,{firstTouchControlTimer:timer,firstTouchControlDuration:.25,firstTouchPressure:.8,
+     firstTouchOutletReadTimer:.68,aiFirstTouchOutletUntil:g.clock+.68,
+     aiFirstTouchTarget:{x:carrier.x+dir*72,y:carrier.y+78,expires:g.clock+.25},
+     aiTimer:0,aiTarget:null,cd:0,trickCd:1});
+    return {carrier,runner};
+   };
+   const run=(team,timer)=>{
+    const f=setup(team,timer),start=g.events.length,original=Math.random;let intent=null;
+    try{Math.random=()=>0;g.driveAI(f.carrier,1/60);intent=g.events.slice(start).find(e=>e.type==='passIntent')||null;}
+    finally{Math.random=original;}
+    return {mode:intent?.mode??null,target:intent?.target??null,loft:intent?.loft??null,
+     passTarget:g.ball.passTarget,owner:g.ball.owner===f.carrier,runner:f.runner.src.id};
+   };
+   for(const team of [0,1])rows.push({team,safe:run(team,.05),early:run(team,.081)});
+   const human=setup(1,.05,1);g.controlled[0]=human.carrier.i;
+   const start=g.events.length,original=Math.random;let intent=null;
+   try{Math.random=()=>0;g.driveAI(human.carrier,1/60);intent=g.events.slice(start).find(e=>e.type==='passIntent')||null;}
+   finally{Math.random=original;}
+   return {rows,human:{mode:intent?.mode??null,owner:g.ball.owner===human.carrier,
+    controlled:g.controlledPlayer(0)===human.carrier},teams:SupermagicFootball.teams.length,
+    buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }""")
+  assert through_ball['teams']>=223 and through_ball['buttons']==4,(kind,through_ball)
+  for row in through_ball['rows']:
+   assert row['safe']['mode']=='throughBall' and row['safe']['target']==row['safe']['runner'] and row['safe']['loft']=='through',(kind,row)
+   assert row['safe']['passTarget']==row['safe']['runner'] and not row['safe']['owner'],(kind,row)
+   assert row['early']['mode'] is None and row['early']['owner'],(kind,row)
+  assert through_ball['human']['mode'] is None and through_ball['human']['owner'] and through_ball['human']['controlled'],(kind,through_ball)
+  print('PASS',kind,'pressured first-touch one-touch through balls use the validated moving-runner pocket on both teams; early and selected-human control fall back',flush=True)
   ctx.close()
  browser.close()

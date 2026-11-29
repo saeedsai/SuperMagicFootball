@@ -250,3 +250,56 @@ test('selected human first-touch control never auto-releases the CPU one-touch o
   assert.equal(game.ball.owner,carrier);assert.equal(game.controlledPlayer(carrier.t),carrier);
  }finally{Math.random=originalRandom;}
 });
+
+
+test('CPU releases a validated one-touch through ball from a pressured first touch only in the final 80 ms',async()=>{
+ const ENGINE=await loadEngine(),AI=await loadAI(),originalRandom=Math.random;
+ const configure=(defendingTeam,timer,humans=0)=>{
+  const f=prepareEngine(ENGINE,defendingTeam,humans);
+  const {game,carrier,runner,primary,support,field}=f,dir=carrier.t===0?1:-1;
+  Object.assign(carrier,{firstTouchControlTimer:timer,firstTouchControlDuration:.25,firstTouchPressure:.8,
+   firstTouchOutletReadTimer:.68,aiFirstTouchOutletUntil:game.clock+.68,
+   aiFirstTouchTarget:{x:carrier.x+dir*72,y:carrier.y+78,expires:game.clock+.25},
+   aiTimer:0,aiTarget:null,cd:0,trickCd:1});
+  Object.assign(runner,{x:carrier.x+dir*100,y:carrier.y+240,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:dir*200,moveVY:-160,dx:dir,dy:-.8,
+   aiTimer:0,aiTarget:null,aiAssistTarget:null,firstTouchControlTimer:0});
+  Object.assign(primary,{x:carrier.x+dir*55,y:carrier.y-78,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTarget:null,cd:1});
+  Object.assign(support,{x:carrier.x-dir*150,y:carrier.y+20,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTarget:null,cd:1});
+  return {...f,bounds:{xMin:field.x+24,xMax:field.x+field.w-24,yMin:field.y+24,yMax:field.y+field.h-24}};
+ };
+ try{
+  for(const defendingTeam of [0,1]){
+   const safe=configure(defendingTeam,.05),{game,carrier,runner,bounds}=safe;
+   const run=AI.attackingSupportRun(game.players,carrier.t,carrier,null,bounds);
+   const through=AI.attackingThroughBall(game.players,carrier.t,carrier,run);
+   assert.ok(through&&through.runner===runner,JSON.stringify({defendingTeam,run,through}));
+   const start=game.events.length;
+   Math.random=()=>0;game.driveAI(carrier,.016);Math.random=originalRandom;
+   const intent=game.events.slice(start).find(event=>event?.type==='passIntent');
+   assert.equal(intent?.mode,'throughBall','the final-window release should use the validated forward pocket on team '+carrier.t);
+   assert.equal(intent?.target,runner.src.id);
+   assert.equal(intent?.loft,'through');
+   assert.equal(game.ball.passTarget,runner.src.id);
+   assert.equal(game.ball.owner,null);
+   const early=configure(defendingTeam,.081),earlyStart=early.game.events.length;
+   Math.random=()=>0;early.game.driveAI(early.carrier,.016);Math.random=originalRandom;
+   const earlyIntent=early.game.events.slice(earlyStart).find(event=>event?.type==='passIntent');
+   assert.equal(earlyIntent,undefined,'the through ball must not release before the final 80 ms on team '+early.carrier.t);
+   assert.equal(early.game.ball.owner,early.carrier);
+  }
+  const human=configure(1,.05,1);
+  human.game.controlled[0]=human.carrier.i;
+  const run=AI.attackingSupportRun(human.game.players,0,human.carrier,
+   human.game.controlledPlayer(0),human.bounds);
+  const through=AI.attackingThroughBall(human.game.players,0,human.carrier,run);
+  assert.ok(through&&through.runner===human.runner,JSON.stringify({run,through}));
+  const start=human.game.events.length;
+  Math.random=()=>0;human.game.driveAI(human.carrier,.016);Math.random=originalRandom;
+  assert.equal(human.game.events.slice(start).some(event=>event?.type==='passIntent'),false);
+  assert.equal(human.game.ball.owner,human.carrier);
+  assert.equal(human.game.controlledPlayer(0),human.carrier);
+ }finally{Math.random=originalRandom;}
+});

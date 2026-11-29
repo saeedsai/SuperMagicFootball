@@ -616,7 +616,7 @@ with tempfile.TemporaryDirectory(prefix='smf-online-ui-') as temp:
         page.locator('[data-action="onlineSignIn_match"]').click()
         page.wait_for_function("document.querySelector('[data-action=onlineMatchStart]') && sessionStorage.getItem('smf.online.pending-match-result.v1')===null",timeout=30000)
         assert len(api['matchStatusRequests'][-1]['ids'])==4
-        assert 'No score or reward was created' in page.locator('#onlineMatchStatus').inner_text()
+        assert 'No score or reward was created' in page.locator('#onlineMatchRecoveryStatus').inner_text()
         assert page.locator('[data-action="onlineMatchStart"]').is_enabled(), 'server-confirmed interrupted stale IDs no longer block future matches'
         # Corrupt/unreadable pending storage fails closed and exposes an accessible reason
         # even when no recoverable opaque IDs could be parsed from storage.

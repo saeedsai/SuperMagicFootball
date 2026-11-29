@@ -4045,6 +4045,10 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     const firstTouchReturnChance=firstTouchControl&&giveAndGoReturn&&
      Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
      ai.passRate*tactical.pass*.24*clamp(stat(p,'passing')/70,.45,1.2):0;
+    const firstTouchThroughBallChance=firstTouchControl&&!giveAndGoReturn&&supportThroughBall&&
+     (!this.inControl(t)||this.controlledPlayer(t)!==p)&&
+     Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
+     ai.passRate*tactical.pass*.14*clamp(stat(p,'passing')/70,.45,1.2):0;
     const firstTouchOutletChance=firstTouchControl&&!giveAndGoReturn&&firstTouchOneTouchOutlet&&
      Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
      ai.passRate*tactical.pass*.20*clamp(stat(p,'passing')/70,.45,1.2):0;
@@ -4057,6 +4061,10 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     else if(firstTouchControl&&p.cd<=0&&firstTouchReturnChance>0&&Math.random()<firstTouchReturnChance){
      this.pass(p,false,false,{preferredTarget:giveAndGoReturn.runner,supportRun:true,
       giveAndGoReturn:true,preferredPoint:giveAndGoReturn.target});
+    }
+    else if(firstTouchControl&&p.cd<=0&&firstTouchThroughBallChance>0&&Math.random()<firstTouchThroughBallChance){
+     if(this.pass(p,false,false,{preferredTarget:supportThroughBall.runner,supportRun:true,
+      throughBall:true,preferredPoint:supportThroughBall.target}))p.aiFirstTouchOutletUntil=0;
     }
     else if(firstTouchControl&&p.cd<=0&&firstTouchOutletChance>0&&Math.random()<firstTouchOutletChance){
      if(this.pass(p,false,false,{preferredTarget:firstTouchOneTouchOutlet.runner,supportRun:true}))p.aiFirstTouchOutletUntil=0;
