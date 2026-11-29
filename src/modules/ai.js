@@ -2643,10 +2643,12 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
  return {x:best.target.x,y:best.target.y};
 }
 
- function attackingFirstTouchOutlet(players,team,carrier,bounds,horizonSeconds=null){
+ function attackingFirstTouchOutlet(players,team,carrier,bounds,horizonSeconds=null,allowOneTouch=false){
+  const firstTouchTimer=Number(carrier?.firstTouchControlTimer);
+  const oneTouchWindow=allowOneTouch===true&&Number.isFinite(firstTouchTimer)&&firstTouchTimer>0&&firstTouchTimer<=.08;
   if(!Array.isArray(players)||!carrier||(team!==0&&team!==1)||carrier.t!==team||
    carrier.keeper||carrier.down||Number(carrier.stun)>0||Number(carrier.z)>18||
-   Number(carrier.firstTouchControlTimer)>0||!(Number(carrier.firstTouchPressure)>.12)||
+   (firstTouchTimer>0&&!oneTouchWindow)||!(Number(carrier.firstTouchPressure)>.12)||
    !Number.isFinite(carrier.x)||!Number.isFinite(carrier.y)||!bounds||typeof bounds!=='object')return null;
   const xMin=Number(bounds.xMin),xMax=Number(bounds.xMax),yMin=Number(bounds.yMin),yMax=Number(bounds.yMax);
   if(![xMin,xMax,yMin,yMax].every(Number.isFinite)||xMin>=xMax||yMin>=yMax)return null;
@@ -2654,14 +2656,15 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
   const dir=team===0?1:-1;
   const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
   const grounded=p=>p.z==null||(Number.isFinite(Number(p.z))&&Number(p.z)<=18);
-  const ready=p=>p&&!p.down&&timerClear(p.stun)&&timerClear(p.firstTouchControlTimer)&&timerClear(p.slideTimer)&&
+  const ready=(p,allowCarrierTouch=false)=>p&&!p.down&&timerClear(p.stun)&&
+   (p===carrier&&allowCarrierTouch&&oneTouchWindow?true:timerClear(p.firstTouchControlTimer))&&timerClear(p.slideTimer)&&
    timerClear(p.shotImpactKnockdownPending)&&timerClear(p.shotImpactKnockdownTimer)&&
    timerClear(p.shotImpactRiseTimer)&&grounded(p)&&
    !(p.action==='slide'&&(Number(p.actionTimer)||0)>0)&&
    !(p.action==='hurt'&&(Number(p.actionTimer)||0)>0)&&
    p.action!=='shotDown'&&p.action!=='shotGetUp'&&
    Number.isFinite(p.x)&&Number.isFinite(p.y);
-  if(!ready(carrier))return null;
+  if(!ready(carrier,true))return null;
   const goalGap=(team===0?xMax-carrier.x:carrier.x-xMin);
   if(goalGap<260)return null;
   const velocity=(p,axis)=>{

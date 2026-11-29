@@ -3,10 +3,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 async function loadEngine(){const {loadAssetsFromNode}=await import('../src/assets.js');await loadAssetsFromNode();const {ENGINE}=await import('../src/modules/engine.js');return ENGINE;}
 async function loadAI(){const {loadAssetsFromNode}=await import('../src/assets.js');await loadAssetsFromNode();const {AI}=await import('../src/modules/ai.js');return AI;}
-function prepareEngine(ENGINE,defendingTeam){
+function prepareEngine(ENGINE,defendingTeam,humans=0){
  const attackingTeam=1-defendingTeam,dir=attackingTeam===0?1:-1;
  const game=new ENGINE.GameEngine({halfSeconds:120});
- game.init({home:0,away:1,mode:'quick',humans:0});game.weather='Clear';
+ game.init({home:0,away:1,mode:'quick',humans});game.weather='Clear';
  const field=ENGINE.WORLD.field,x=field.x+field.w*.52,y=field.y+field.h*.5;
  const carrier=game.player(attackingTeam,3),runner=game.player(attackingTeam,4);
  const primary=game.player(defendingTeam,3),support=game.player(defendingTeam,4);
@@ -195,4 +195,58 @@ test('second defender shades the most open first-touch settling lane and keeps t
   assert.ok(Math.abs(screened.target.x-(carrier.x+dir*150))<1&&Math.abs(screened.target.y-carrier.y)<1,
    'when all three settling lanes are screened, retain the established pass-midpoint cover on team '+defendingTeam+': '+JSON.stringify(screened));
  }
+});
+
+
+test('one-touch first-touch outlet is restricted to the final 80 ms and rejects a covered return lane',async()=>{
+ const ENGINE=await loadEngine(),AI=await loadAI();
+ for(const defendingTeam of [0,1]){
+  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,support,field}=f;
+  const dir=carrier.t===0?1:-1,bounds={xMin:field.x+24,xMax:field.x+field.w-24,yMin:field.y+24,yMax:field.y+field.h-24};
+  carrier.firstTouchControlTimer=.05;carrier.firstTouchControlDuration=.25;
+  assert.equal(AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds),null);
+  const safe=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds,null,true);
+  assert.ok(safe&&safe.runner===runner,JSON.stringify({defendingTeam,safe}));
+  carrier.firstTouchControlTimer=.081;
+  assert.equal(AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds,null,true),null);
+  carrier.firstTouchControlTimer=.05;
+  Object.assign(support,{x:carrier.x+dir*150,y:carrier.y+80,down:false,stun:0,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,aiAssistTarget:null});
+  assert.equal(AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds,null,true),null);
+ }
+});
+
+test('CPU redirects a pressured low-pass first touch to a safe outlet only in the final 80 ms',async()=>{
+ const ENGINE=await loadEngine(),originalRandom=Math.random;
+ try{
+  for(const defendingTeam of [0,1]){
+   const run=(timer,blocked=false)=>{
+    const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,support}=f,dir=carrier.t===0?1:-1;
+    carrier.firstTouchControlTimer=timer;carrier.firstTouchControlDuration=.25;
+    if(carrier.aiFirstTouchTarget)carrier.aiFirstTouchTarget.expires=game.clock+.25;
+    carrier.aiFirstTouchOutletUntil=game.clock+.9;carrier.aiTimer=0;carrier.aiTarget=null;carrier.cd=0;carrier.trickCd=1;
+    if(blocked)Object.assign(support,{x:carrier.x+dir*150,y:carrier.y+80,down:false,stun:0,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,aiAssistTarget:null});
+    const start=game.events.length;Math.random=()=>0;game.driveAI(carrier,.016);
+    const intent=game.events.slice(start).find(event=>event?.type==='passIntent');
+    return {game,carrier,runner,intent};
+   };
+   const safe=run(.05,false);assert.equal(safe.intent?.target,safe.runner.src.id);
+   assert.equal(safe.game.ball.passTarget,safe.runner.src.id);assert.equal(safe.game.ball.owner,null);
+   const early=run(.12,false);assert.equal(early.intent,undefined);assert.equal(early.game.ball.owner,early.carrier);
+   const blocked=run(.05,true);assert.equal(blocked.intent,undefined);assert.equal(blocked.game.ball.owner,blocked.carrier);
+  }
+ }finally{Math.random=originalRandom;}
+});
+
+test('selected human first-touch control never auto-releases the CPU one-touch outlet',async()=>{
+ const ENGINE=await loadEngine(),originalRandom=Math.random;
+ try{
+  const f=prepareEngine(ENGINE,1,1),{game,carrier}=f;
+  assert.equal(game.inControl(carrier.t),true);game.controlled[carrier.t]=carrier.i;
+  carrier.firstTouchControlTimer=.05;carrier.firstTouchControlDuration=.25;
+  carrier.aiFirstTouchTarget={x:carrier.x+72,y:carrier.y+78,expires:game.clock+.25};
+  carrier.aiTimer=0;carrier.aiTarget=null;carrier.cd=0;carrier.trickCd=1;
+  const start=game.events.length;Math.random=()=>0;game.driveAI(carrier,.016);
+  assert.equal(game.events.slice(start).some(event=>event?.type==='passIntent'),false);
+  assert.equal(game.ball.owner,carrier);assert.equal(game.controlledPlayer(carrier.t),carrier);
+ }finally{Math.random=originalRandom;}
 });

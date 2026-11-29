@@ -3963,6 +3963,10 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
   const thirdManPass=owner===p?attackingSupportPass(this.players,t,owner,thirdManRun):null;
   const supportPassTarget=owner===p?(supportThroughBall?.runner||supportGoalmouth?.runner||supportRunPass||
    thirdManThroughBall?.runner||thirdManPass):null;
+  const firstTouchOneTouchOutlet=owner===p&&!(this.inControl(t)&&this.controlledPlayer(t)===p)&&
+   firstTouchControl&&Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
+   attackingFirstTouchOutlet(this.players,t,p,
+    {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24},null,true):null;
   const firstTouchOutlet=firstTouchOutletWindow&&!firstTouchControl&&owner===p?
    attackingFirstTouchOutlet(this.players,t,p,
     {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24}):null;
@@ -3978,7 +3982,7 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
   // selects that same teammate. A safe specialist pass must keep its receiver.
   const safeSupportReceivers=[supportRunPass,supportThroughBall?.runner,supportCutback?.runner,
    giveAndGoReturn?.runner,supportGoalmouth?.runner,thirdManThroughBall?.runner,
-   thirdManPass,firstTouchOutlet?.runner].filter(Boolean);
+   thirdManPass,firstTouchOutlet?.runner,firstTouchOneTouchOutlet?.runner].filter(Boolean);
   const unsafeSupportReceiver=owner===p&&supportRun?.runner&&
    !safeSupportReceivers.includes(supportRun.runner)?supportRun.runner:null;
   // Do not gamble away a pressured interception when its forward lane and all
@@ -4037,6 +4041,9 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     const firstTouchReturnChance=firstTouchControl&&giveAndGoReturn&&
      Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
      ai.passRate*tactical.pass*.24*clamp(stat(p,'passing')/70,.45,1.2):0;
+    const firstTouchOutletChance=firstTouchControl&&!giveAndGoReturn&&firstTouchOneTouchOutlet&&
+     Number.isFinite(p.firstTouchControlTimer)&&p.firstTouchControlTimer<=.08?
+     ai.passRate*tactical.pass*.20*clamp(stat(p,'passing')/70,.45,1.2):0;
     const passOptions=supportCutback?{preferredTarget:supportCutback.runner,supportRun:true,cutback:true,preferredPoint:supportCutback.target}:supportThroughBall?{preferredTarget:supportThroughBall.runner,supportRun:true,throughBall:true,preferredPoint:supportThroughBall.target}:supportGoalmouth?{preferredTarget:supportGoalmouth.runner,supportRun:true,goalmouth:true,preferredPoint:supportGoalmouth.target,...(giveAndGoRun?{giveAndGoRun}:{})}:thirdManThroughBall?.runner===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,throughBall:true,preferredPoint:thirdManThroughBall.target}:thirdManPass&&thirdManPass===supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true,preferredPoint:thirdManRun.target}:midfieldGiveAndGoRun?{preferredTarget:supportPassTarget,supportRun:true,giveAndGoStart:true,preferredPoint:supportRun.target,giveAndGoRun:midfieldGiveAndGoRun}:supportPassTarget?{preferredTarget:supportPassTarget,supportRun:true}:{};
     if(unsafeSupportReceiver)passOptions.excludeTargets=[unsafeSupportReceiver];
     if(firstTouchControl&&p.cd<=0&&firstTouchFinishChance>0&&Math.random()<firstTouchFinishChance){this.shoot(p,Math.random()<ai.superRate)}
@@ -4046,6 +4053,9 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     else if(firstTouchControl&&p.cd<=0&&firstTouchReturnChance>0&&Math.random()<firstTouchReturnChance){
      this.pass(p,false,false,{preferredTarget:giveAndGoReturn.runner,supportRun:true,
       giveAndGoReturn:true,preferredPoint:giveAndGoReturn.target});
+    }
+    else if(firstTouchControl&&p.cd<=0&&firstTouchOutletChance>0&&Math.random()<firstTouchOutletChance){
+     if(this.pass(p,false,false,{preferredTarget:firstTouchOneTouchOutlet.runner,supportRun:true}))p.aiFirstTouchOutletUntil=0;
     }
     else if(!firstTouchControl&&p.cd<=0&&giveAndGoReturn&&Math.random()<ai.passRate*tactical.pass*.78){
      this.pass(p,false,false,{preferredTarget:giveAndGoReturn.runner,supportRun:true,
