@@ -571,14 +571,21 @@ function keeperOutletScore(keeper,receiver,lane){
  // 95-unit interception threshold instead of treating every clear lane equally.
  const corridorRisk=Number.isFinite(interception)?Math.max(0,170-interception)*.65:0;
  // When two short outlets are similarly safe, prefer a receiver who can see
- // the incoming throw. Live directional intent outranks stale last-facing;
- // neutral input falls back to the existing horizontal facing value.
+ // the incoming throw. Live intent wins; neutral input trusts meaningful movement
+ // momentum before using the last horizontal facing of a stationary/slow player.
  const inputX=Number.isFinite(receiver?.dx)?receiver.dx:0;
  const inputY=Number.isFinite(receiver?.dy)?receiver.dy:0;
  const inputLength=Math.hypot(inputX,inputY);
  let facingX=0,facingY=0,facingLength=0;
  if(inputLength>.15){facingX=inputX/inputLength;facingY=inputY/inputLength;facingLength=1;}
- else if(receiver?.face===1||receiver?.face===-1){facingX=receiver.face;facingLength=1;}
+ else{
+  const movementX=Number.isFinite(receiver?.moveVX)?receiver.moveVX:Number.isFinite(receiver?.vx)?receiver.vx:0;
+  const movementY=Number.isFinite(receiver?.moveVY)?receiver.moveVY:Number.isFinite(receiver?.vy)?receiver.vy:0;
+  const movementLength=Math.hypot(movementX,movementY);
+  if(Number.isFinite(movementLength)&&movementLength>=75){
+   facingX=movementX/movementLength;facingY=movementY/movementLength;facingLength=1;
+  }else if(receiver?.face===1||receiver?.face===-1){facingX=receiver.face;facingLength=1;}
+ }
  const incomingX=Number(keeper?.x)-Number(receiver?.x);
  const incomingY=Number(keeper?.y)-Number(receiver?.y);
  const incomingLength=Math.hypot(incomingX,incomingY);

@@ -33,12 +33,40 @@ with sync_playwright() as pw:
     return {distributed,laneClear:lane.clear,mode:event?.mode,pressured:event?.pressured,target:event?.target};
    }
    for(const side of [0,1])rows.push({side,moderate:run(side,{x:60,y:250}),immediate:run(side,{x:0,y:150}),blocked:run(side,{x:215,y:12})});
-   return {rows,teams:SupermagicFootball.teams.length,actions:document.querySelectorAll('#touchButtons button[data-act]').length};
+
+   function momentumChoice(side){
+    g.init({home:0,away:9,humans:0,mode:'quick',options:{...g.options,weather:'Clear'}});g.matchState='play';g.cooldown=0;
+    const dir=side===0?1:-1,keeper=g.player(side,0),toward=g.player(side,1),away=g.player(side,2),
+     keeperX=side===0?216:2344.8,keeperY=765;
+    for(const p of g.players){
+     Object.assign(p,{stun:0,down:false,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,vx:0,vy:0,dx:0,dy:0,
+      shotImpactKnockdownTimer:0,firstTouchControlTimer:0});
+     if(p.t===side&&!p.keeper&&p!==toward&&p!==away)Object.assign(p,{down:true});
+     if(p.t!==side&&!p.keeper)Object.assign(p,{x:side===0?1800:600,y:220+(p.i%5)*25});
+    }
+    Object.assign(keeper,{x:keeperX,y:keeperY,keeper:true,face:dir,stun:0,down:false,z:0,action:'idle',actionTimer:0,cd:0,keeperHold:.3});
+    const sharedStats={...toward.src};
+    toward.src={...sharedStats,id:'momentum-toward-'+side,name:'Toward Momentum'};
+    away.src={...sharedStats,id:'momentum-away-'+side,name:'Away Momentum'};
+    Object.assign(toward,{x:keeperX+dir*430,y:keeperY,z:0,stun:0,down:false,action:'idle',actionTimer:0,
+     dx:0,dy:0,moveVX:-dir*110,moveVY:0,vx:-dir*110,vy:0,face:dir,firstTouchControlTimer:0,shotImpactKnockdownTimer:0});
+    Object.assign(away,{x:keeperX+dir*430,y:keeperY,z:0,stun:0,down:false,action:'idle',actionTimer:0,
+     dx:0,dy:0,moveVX:dir*110,moveVY:0,vx:dir*110,vy:0,face:-dir,firstTouchControlTimer:0,shotImpactKnockdownTimer:0});
+    g.keeperPassingLane=(p,q,speed)=>({clear:true,pressure:0,interception:170,receiverTarget:{x:q.x,y:q.y}});
+    const events=[];g.onEvent=event=>events.push(event);
+    Object.assign(g.ball,{owner:keeper,x:keeper.x,y:keeper.y,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false});
+    const distributed=g.distributeKeeper(keeper,'auto'),event=events.find(item=>item.type==='keeperDistribution');
+    return {distributed,mode:event?.mode,target:event?.target,toward:toward.src.name,away:away.src.name};
+   }
+   const momentumRows=[];for(const side of [0,1])momentumRows.push({side,...momentumChoice(side)});
+   return {rows,momentumRows,teams:SupermagicFootball.teams.length,actions:document.querySelectorAll('#touchButtons button[data-act]').length};
   }""")
   assert not errors,(kind,errors);assert result['teams']>=223,(kind,result);assert result['actions']==4,(kind,result);assert len(result['rows'])==2,(kind,result)
   for row in result['rows']:
    moderate=row['moderate'];assert moderate['laneClear'] and moderate['distributed'] and moderate['mode']=='short' and moderate['pressured'] is True,(kind,row)
    immediate=row['immediate'];assert immediate['laneClear'] and immediate['distributed'] and immediate['mode']=='long' and immediate['pressured'] is True,(kind,row)
    blocked=row['blocked'];assert blocked['laneClear'] is False and blocked['distributed'] and blocked['mode']=='long' and blocked['pressured'] is True,(kind,row)
+  for row in result['momentumRows']:
+   assert row['distributed'] and row['mode']=='short' and row['target']==row['toward'] and row['target']!=row['away'],(kind,row)
   print('PASS',kind,'mirrored moderate-pressure short outlets, immediate-pressure and blocked-lane clearances',flush=True);ctx.close()
  browser.close()
