@@ -192,3 +192,32 @@ test('give-and-go return arrival accounts for an Agility-limited marker turn in 
    'invalid input preserves the same bounded linear fallback on team '+team);
  }
 });
+
+
+test('give-and-go return run uses defender Agility to reject only the lane they can turn into',async()=>{
+ const {AI}=await loadModules();
+ const markerGap=Math.hypot(12,114);
+ for(const team of [0,1]){
+  const dir=team===0?1:-1;
+  const passer=player('passer-'+team,team,team===0?620:380,300);
+  const receiver=player('receiver-'+team,team,passer.x+dir*160,300);
+  const targetX=receiver.x+dir*132;
+  const makeMarker=(agility,steering=true)=>player('marker-'+team+'-'+agility,1-team,
+   targetX-dir*12,310,{
+    moveVX:0,moveVY:180,
+    dx:steering?dir*12/markerGap:0,
+    dy:steering?-114/markerGap:0,
+    src:{agility}
+   });
+  const high=AI.attackingGiveAndGoRun([passer,receiver,makeMarker(100)],team,passer,receiver,bounds);
+  const low=AI.attackingGiveAndGoRun([passer,receiver,makeMarker(1)],team,passer,receiver,bounds);
+  assert.equal(high?.target.y,404,'a high-Agility marker turning into the upper pocket must leave the lower return lane for team '+team);
+  assert.equal(low?.target.y,196,'a low-Agility marker retaining downward momentum must leave the upper return lane for team '+team);
+  const neutral=AI.attackingGiveAndGoRun([passer,receiver,makeMarker(100,false)],team,passer,receiver,bounds);
+  const invalid=AI.attackingGiveAndGoRun([passer,receiver,player('invalid-'+team,1-team,
+   targetX-dir*12,310,{moveVX:0,moveVY:180,dx:NaN,dy:Infinity,src:{agility:100}})],
+   team,passer,receiver,bounds);
+  assert.equal(neutral?.target.y,196,'neutral steering retains the previous linear projection for team '+team);
+  assert.deepEqual(invalid,neutral,'invalid steering retains the exact linear fallback for team '+team);
+ }
+});

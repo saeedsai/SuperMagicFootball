@@ -1362,8 +1362,32 @@ function attackingGiveAndGoRun(players,team,passer,receiver,bounds){
   let blocked=false,pressure=0,teammateCrowding=0;
   for(const defender of activeDefenders){
    const lookahead=Math.max(runArrival,passArrival);
-   const futureX=defender.x+clampTo(velocity(defender,'x')*lookahead,-85,85);
-   const futureY=defender.y+clampTo(velocity(defender,'y')*lookahead,-85,85);
+   const vx=velocity(defender,'x'),vy=velocity(defender,'y');
+   const inputX=Number.isFinite(defender.dx)?defender.dx:0;
+   const inputY=Number.isFinite(defender.dy)?defender.dy:0;
+   const speed=Math.hypot(vx,vy),inputLength=Math.hypot(inputX,inputY);
+   const alignment=speed>=75&&inputLength>=.15?
+    (vx/speed)*(inputX/inputLength)+(vy/speed)*(inputY/inputLength):1;
+   const activeSlide=defender.action==='slide'&&Number.isFinite(defender.actionTimer)&&
+    defender.actionTimer>0&&Number.isFinite(defender.slideTimer)&&defender.slideTimer>0;
+   let travelX=vx*lookahead,travelY=vy*lookahead;
+   // A live marker can turn into the reserved return-run pocket before the
+   // passer arrives. Keep the existing per-axis cap and let Agility govern only
+   // a genuine steering change; neutral/aligned input remains exactly linear.
+   if(!activeSlide&&speed>=75&&inputLength>=.15&&alignment<=.995){
+    let remaining=lookahead,projectedVX=vx,projectedVY=vy;
+    travelX=0;travelY=0;
+    while(remaining>1e-6){
+     const step=Math.min(.18,remaining);
+     const turned=carrierTurnAwareVelocity(defender,projectedVX,projectedVY,step);
+     travelX+=(projectedVX+turned.x)*.5*step;
+     travelY+=(projectedVY+turned.y)*.5*step;
+     projectedVX=turned.x;projectedVY=turned.y;
+     remaining-=step;
+    }
+   }
+   const futureX=defender.x+clampTo(travelX,-85,85);
+   const futureY=defender.y+clampTo(travelY,-85,85);
    const gap=Math.hypot(futureX-target.x,futureY-target.y);
    if(gap<58){blocked=true;break;}
    const along=((futureX-receiver.x)*dx+(futureY-receiver.y)*dy)/segment;

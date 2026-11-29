@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Actual GameEngine acceptance for Agility-aware give-and-go return-run lanes."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT=Path(__file__).resolve().parents[1]
+fixture=(ROOT/'tests/.generated/play.html').read_text(encoding='utf-8')
+html=fixture.split('<script type="module">',1)[0]+'</body></html>'
+js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
+
+SCENARIO=r"""() => {
+ const app=window.SupermagicFootball,g=app?.game;
+ if(!g||!Array.isArray(g.players)||!g.driveAI)throw Error('live GameEngine unavailable');
+ const F={x:150,y:155,w:2260.8,h:1220},center=F.y+F.h*.5,rows=[];
+ for(const team of [0,1])for(const agility of [100,1]){
+  g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
+  g.cpuLevel=()=>4;
+  const dir=team===0?1:-1,goalX=team===0?F.x+F.w:F.x;
+  const carrier=g.players.find(p=>p.t===team&&p.i===3);
+  const receiver=g.players.find(p=>p.t===team&&p.i===4);
+  const marker=g.players.find(p=>p.t===1-team&&!p.keeper&&p.i===3);
+  if(!carrier||!receiver||!marker)throw Error('required give-and-go players unavailable');
+  const targetX=goalX-dir*410+dir*132,markerGap=Math.hypot(12,114);
+  for(const p of g.players)if(![carrier,receiver,marker].includes(p)){
+   Object.assign(p,{down:true,stun:0,z:0,action:'idle',actionTimer:0,slideTimer:0,
+    moveVX:0,moveVY:0,aiAssistTarget:null});
+  }
+  Object.assign(carrier,{x:goalX-dir*620,y:center,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,
+   trickCd:10,breath:1,firstTouchControlTimer:0,firstTouchOutletUntil:0,
+   firstTouchOutletReadTimer:0,dx:dir,dy:0,face:dir});
+  carrier.src={...(carrier.src||{}),shootAccuracy:1,shootPower:1};
+  Object.assign(receiver,{x:goalX-dir*410,y:center,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,cd:0,aiAssistTarget:null,moveVX:0,moveVY:0,dx:0,dy:0});
+  Object.assign(marker,{x:targetX-dir*12,y:center+10,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:180,
+   dx:dir*12/markerGap,dy:-114/markerGap});
+  marker.src={...(marker.src||{}),agility};
+  Object.assign(g.ball,{owner:carrier,x:carrier.x,y:carrier.y,z:0,vx:0,vy:0,vz:0,
+   pass:false,passTeam:null,passTarget:null,attacker:team,lastTouchTeam:team,
+   shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
+  g.clock=1;g.matchState='play';
+  const eventStart=g.events.length,originalRandom=Math.random;let calls=0;
+  try{
+   Math.random=()=>calls++===0?.99:.01;
+   g.driveAI(carrier,1/60);
+  }finally{Math.random=originalRandom;}
+  const event=g.events.slice(eventStart).reverse().find(e=>e?.type==='passIntent');
+  rows.push({team,agility,mode:event?.mode||null,passTarget:g.ball.passTarget,
+   expected:receiver.src.id,run:carrier.aiGiveAndGoRun||null,center});
+ }
+ return {rows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length,
+  teams:app.teams?.length};
+}"""
+
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,
+  args=['--no-sandbox','--disable-dev-shm-usage'])
+ results=[]
+ for kind in ('desktop','simulated-touch'):
+  context=browser.new_context(viewport={'width':1280,'height':720} if kind=='desktop' else {'width':844,'height':390},
+   is_mobile=kind!='desktop',has_touch=kind!='desktop')
+  page=context.new_page();errors=[]
+  page.on('pageerror',lambda exc:errors.append(str(exc)))
+  page.set_content(html)
+  page.evaluate("""() => {const v=new Map();Object.defineProperty(window,'localStorage',{configurable:true,
+   value:{getItem:k=>v.get(k)||null,setItem:(k,x)=>v.set(k,String(x)),removeItem:k=>v.delete(k),clear:()=>v.clear()}})}""")
+  page.add_script_tag(content=js,type='module')
+  page.wait_for_function('!!window.SupermagicFootball?.game',timeout=60000)
+  result=page.evaluate(SCENARIO)
+  assert result['teams']==223,(kind,result)
+  assert result['buttons']==4,(kind,result)
+  for row in result['rows']:
+   assert row['mode']=='goalmouth' and row['passTarget']==row['expected'],(kind,row)
+   assert row['run'] and row['run']['target'],(kind,row)
+   expectedY=row['center']+104 if row['agility']==100 else row['center']-104
+   assert abs(row['run']['target']['y']-expectedY)<1e-6,(kind,row,expectedY)
+  assert not errors,(kind,errors)
+  results.append({'profile':kind,**result,'pageErrors':errors})
+  context.close()
+ browser.close()
+ print({'profiles':results})
