@@ -69,3 +69,30 @@ test('validated landing support selects the defender already arriving at the goa
   assert.equal(arrival.support,closing,'a farther defender already moving into the pocket wins the support assignment');
  }
 });
+
+
+test('AI support assignment projects a defender turning into a validated cover lane',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const carrier=player('opponent-carrier',500,500,{t:1-team,moveVX:0,moveVY:0});
+  const primary=player('primary',500,500,{t:team});
+  const supportPoint={x:700,y:team===0?400:600};
+  const candidate=(name,x,agility,dx=1,dy=0)=>player(name,x,500,{
+   t:team,moveVX:-220,moveVY:0,dx,dy,src:{agility}
+  });
+  const high=candidate('high-agility-turning',600,100);
+  const low=candidate('low-agility-turning',607,1);
+  const turning=AI.defensivePressers([carrier,primary,low,high],team,carrier,null,supportPoint);
+  assert.equal(turning.primary,primary);
+  assert.equal(turning.support,high,
+   'a farther high-Agility defender turning into the support point can arrive before a nearer low-Agility defender');
+  const neutralHigh=candidate('high-agility-neutral',600,100,0,0);
+  const neutralLow=candidate('low-agility-neutral',607,1,0,0);
+  const neutral=AI.defensivePressers([carrier,primary,neutralLow,neutralHigh],team,carrier,null,supportPoint);
+  assert.equal(neutral.support,neutralLow,'neutral steering retains the previous distance-first projection');
+  const invalidHigh=candidate('high-agility-invalid',600,100,NaN,Infinity);
+  const invalidLow=candidate('low-agility-invalid',607,1,NaN,Infinity);
+  const invalid=AI.defensivePressers([carrier,primary,invalidLow,invalidHigh],team,carrier,null,supportPoint);
+  assert.equal(invalid.support,invalidLow,'invalid steering retains the previous linear projection');
+ }
+});

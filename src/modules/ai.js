@@ -236,29 +236,32 @@ function defensivePressers(players,team,target,humanControlled=null,supportTarge
   const inputY=Number.isFinite(p?.dy)?p.dy:0;
   return Math.hypot(inputX,inputY)>=.15;
  };
- const hasLiveTurnRead=(p,includeCarrierTurn=true)=>{
+ const hasSupportTurnRead=p=>Number.isFinite(p?.moveVX)&&Number.isFinite(p?.moveVY)&&
+  Math.hypot(p.moveVX,p.moveVY)>=75&&hasSteeringIntent(p);
+ const hasLiveTurnRead=(p,includeCarrierTurn=true,includeSupportTurn=false)=>{
   if(!hasSteeringIntent(p))return false;
-  // Keep the landing-read behavior, and extend the same bounded turn estimate
-  // only to primary pressing of a genuinely moving carrier. Slow pressers retain
-  // their previous cross-track reserve instead of receiving a free turn.
-  return landingRead||(includeCarrierTurn&&movingCarrier&&Math.hypot(velocity(p,'x'),velocity(p,'y'))>=75);
+  // Primary pressing keeps its moving-carrier gate. A validated support point
+  // is a separate arrival job, so its defender's own complete live turn counts.
+  return landingRead||
+   (includeCarrierTurn&&movingCarrier&&Math.hypot(velocity(p,'x'),velocity(p,'y'))>=75)||
+   (includeSupportTurn&&hasSupportTurnRead(p));
  };
- const project=(p,includeCarrierTurn=true)=>{
+ const project=(p,includeCarrierTurn=true,includeSupportTurn=false)=>{
   const vx=velocity(p,'x'),vy=velocity(p,'y'),speed=Math.hypot(vx,vy);
   if(!Number.isFinite(speed))return {x:p.x,y:p.y};
   const scale=speed>220?220/speed:1;
   const boundedX=vx*scale,boundedY=vy*scale;
-  // Primary pressing of a moving carrier, or an existing landing read, uses
-  // a bounded 120 ms Agility-limited turn instead of stale straight-line travel.
-  const motion=hasLiveTurnRead(p,includeCarrierTurn)?
+  // Primary pressure and validated support-lane arrival use a bounded 120 ms
+  // Agility turn; neutral/legacy states keep the previous linear projection.
+  const motion=hasLiveTurnRead(p,includeCarrierTurn,includeSupportTurn)?
    carrierTurnAwareVelocity(p,boundedX,boundedY,.12):
    {x:boundedX,y:boundedY};
   return {x:p.x+motion.x*.12,y:p.y+motion.y*.12};
  };
  // Neutral/slow steering keeps the previous cross-track reorientation allowance;
  // a live turn is already represented by the projected velocity above.
- const crossTrackTurnCost=(p,point,includeCarrierTurn=true)=>{
-  if(hasLiveTurnRead(p,includeCarrierTurn))return 0;
+ const crossTrackTurnCost=(p,point,includeCarrierTurn=true,includeSupportTurn=false)=>{
+  if(hasLiveTurnRead(p,includeCarrierTurn,includeSupportTurn))return 0;
   const dx=point.x-p.x,dy=point.y-p.y,range=Math.hypot(dx,dy);
   if(range<1)return 0;
   const vx=velocity(p,'x'),vy=velocity(p,'y');
@@ -309,12 +312,12 @@ function defensivePressers(players,team,target,humanControlled=null,supportTarge
     Math.hypot(p.x-supportPoint.x,p.y-supportPoint.y):d;
    let supportScore=d;
    if(supportPoint){
-    // Preserve the established support-target score; only primary press
-    // arrival gains the moving-carrier turn projection.
-    const supportFuture=project(p,false);
+    // A validated support target also accounts for the second defender's own
+    // live turn; neutral/slow/legacy movement retains the previous linear read.
+    const supportFuture=project(p,false,true);
     const supportArrival=Math.hypot(supportFuture.x-supportPoint.x,supportFuture.y-supportPoint.y);
     const delta=Math.max(-24,Math.min(24,supportArrival-supportDistance));
-    supportScore=supportDistance+delta*.55+crossTrackTurnCost(p,supportPoint,false);
+    supportScore=supportDistance+delta*.55+crossTrackTurnCost(p,supportPoint,false,true);
    }
    return {p,index,d,pressScore,supportDistance,supportScore};
   })

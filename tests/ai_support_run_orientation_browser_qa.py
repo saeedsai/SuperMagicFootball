@@ -132,9 +132,9 @@ with sync_playwright() as pw:
                     {vx:0,vy:74.9,dx:0,dy:1,agility:80},
                     {vx:0,vy:0,dx:0,dy:0,agility:50}
                 ]),expectedY:765-112,case:'slow'});
+                # Isolate the primary support runner; two eligible runners invoke the separate third-man role.
                 momentumRows.push({...momentumScenario(team,[
-                    {vx:0,vy:220,dx:0,dy:-1,agility:80},
-                    {vx:0,vy:0,dx:0,dy:0,agility:50}
+                    {vx:0,vy:220,dx:0,dy:-1,agility:80}
                 ],0,true),expectedY:765+112,case:'blocked-upper'});
             }
             return {rows,turnRows,momentumRows,buttons:document.querySelectorAll(
