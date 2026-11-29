@@ -180,7 +180,7 @@ with sync_playwright() as pw:
    assert abs(row['ballVY']/row['ballVX'])>.3,(kind,row)
    assert direction*(row['run']['target']['x']-row['receiverX'])>=70,(kind,row)
    assert 60<=abs(row['run']['target']['y']-row['receiverY'])<=104.001,(kind,row)
-  for(const row of result['oneTouchRows']):
+  for row in result['oneTouchRows']:
    direction=1 if row['team']==0 else -1
    if row['scenario']=='safe':
     assert row['mode']=='giveAndGoReturn' and row['passTarget']==row['expected'] and row['ownerNull'],(kind,row)

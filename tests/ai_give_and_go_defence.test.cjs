@@ -114,3 +114,45 @@ test('engine assigns the second defender to the return screen while the primary 
    'primary presser must keep closing the carrier');
  }
 });
+
+test('engine screens a reserved give-and-go return lane during the opening pass flight',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const attackingTeam of [0,1]){
+  const defendingTeam=1-attackingTeam,dir=attackingTeam===0?1:-1;
+  const game=new ENGINE.GameEngine({halfSeconds:120});
+  game.init({home:0,away:1,mode:'quick',humans:0});
+  const receiver=game.player(attackingTeam,3),runner=game.player(attackingTeam,4);
+  const primary=game.player(defendingTeam,3),support=game.player(defendingTeam,4);
+  assert.ok(receiver&&runner&&primary&&support);
+  const field=ENGINE.WORLD.field,boundsNow={xMin:field.x+24,xMax:field.x+field.w-24,
+   yMin:field.y+24,yMax:field.y+field.h-24};
+  const x=field.x+field.w*.52,y=field.y+field.h*.5;
+  const target={x:x+dir*132,y:y+104};
+  Object.assign(receiver,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+   slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null});
+  Object.assign(runner,{x:target.x,y:target.y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,
+   aiGiveAndGoRun:{receiverId:receiver.src.id,target,expires:2}});
+  for(const p of game.players){
+   if(p===receiver||p===runner||p===primary||p===support||p.keeper)continue;
+   p.down=true;p.stun=0;p.z=0;
+  }
+  const ballX=x-dir*30;
+  Object.assign(primary,{x:ballX+dir*25,y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+  const expected=AI.defensiveGiveAndGoCoverTarget(defendingTeam,receiver,game.players,boundsNow,1);
+  assert.ok(expected,'a valid reserved return lane must be screenable before reception');
+  Object.assign(support,{x:expected.x,y:expected.y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+  Object.assign(game.ball,{owner:null,attacker:attackingTeam,lastTouchTeam:attackingTeam,
+   pass:true,passTeam:attackingTeam,passTarget:receiver.src.id,x:ballX,y,z:0,
+   vx:dir*650,vy:0,vz:0,age:.08,shot:null,strike:null,ordinaryShot:false,canCollect:0});
+  game.clock=1;game.matchState='play';game.cooldown=0;
+  game.driveAI(support,1/60);
+  assert.ok(Math.hypot(support.aiTarget.x-expected.x,support.aiTarget.y-expected.y)<1,
+   'the second defender must screen the reserved return corridor before team '+attackingTeam+' receives');
+  game.driveAI(primary,1/60);
+  assert.ok(Math.hypot(primary.aiTarget.x-ballX,primary.aiTarget.y-y)<120,
+   'the primary defender must continue pressing the live pass during team '+attackingTeam+' one-two');
+ }
+});

@@ -3866,6 +3866,18 @@ class GameEngine{
   // Keep the second defender on a targeted receiver lane, or shade a bounded
   // point in an untargeted low-pass corridor while the primary presses the ball.
   const hasPassTarget=typeof liveBall.passTarget==='string'&&!!liveBall.passTarget.trim();
+  // During a matching one-two's opening pass flight, the receiver is already
+  // the anchor for the reserved return lane. Let the second defender screen
+  // that corridor before the receiver controls the ball, while the primary
+  // continues to press the live pass.
+  const giveAndGoPassInFlight=!owner&&!concealed&&liveBall.pass===true&&
+   liveBall.attacker===1-t&&liveBall.passTeam===1-t&&hasPassTarget&&
+   !liveBall.shot&&!liveBall.strike&&!liveBall.ordinaryShot;
+  const giveAndGoReceiver=owner&&owner.t!==t?owner:
+   giveAndGoPassInFlight?this.players.find(q=>q&&q.t===1-t&&!q.keeper&&q.src?.id===liveBall.passTarget):null;
+  const defensiveGiveAndGoCoverHint=giveAndGoReceiver?
+   defensiveGiveAndGoCoverTarget(t,giveAndGoReceiver,this.players,
+    {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24},this.clock):null;
   const defensivePassCoverHint=!owner&&!concealed&&liveBall.pass===true?
    (hasPassTarget?
     defensivePassReceiverCoverTarget(t,liveBall,this.players,looseBallBounds):
@@ -3874,20 +3886,19 @@ class GameEngine{
    {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24},this.players):null;
   // When a wide carrier creates a central cutback lane, select the second defender
   // for that pocket while the primary remains assigned to the live carrier.
-  const supportReadTarget=defensivePassCoverHint||looseBallSupportTarget||defensiveCutbackCover;
+  const supportReadTarget=defensiveGiveAndGoCoverHint||defensivePassCoverHint||looseBallSupportTarget||defensiveCutbackCover;
   const controlledDefender=this.inControl(t)?this.controlledPlayer(t):null;
   let pressing=(!owner||owner.t!==t)?defensivePressers(this.players,t,pressTarget,
    controlledDefender,supportReadTarget):null;
   // If the primary's bounded arrival already covers the pass pocket, keep
   // the second defender in ordinary shape instead of double-marking one lane.
-  const passLaneCoveredByPrimary=!!(defensivePassCoverHint&&pressing?.primary&&
+  const passLaneCoveredByPrimary=!!(!defensiveGiveAndGoCoverHint&&defensivePassCoverHint&&pressing?.primary&&
    defensivePassLaneCoveredByPrimary(pressing.primary,defensivePassCoverHint));
   if(passLaneCoveredByPrimary)pressing=defensivePressers(this.players,t,pressTarget,
    controlledDefender,looseBallSupportTarget);
   const styleSpeed=t===1?(aiStyle==='Aggressive'?1.09:aiStyle==='Defensive'?.96:1):1;
   const speed=this.playerSpeed(p)*ai.speed*styleSpeed*(this.terrain==='Sand'?.75:1);
-  const defensiveGiveAndGoCover=owner&&owner.t!==t?defensiveGiveAndGoCoverTarget(t,owner,this.players,
-   {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24},this.clock):null;
+  const defensiveGiveAndGoCover=defensiveGiveAndGoCoverHint;
   const defensiveLoftedPassCover=pressing?.support===p&&!owner&&!concealed?
    defensiveLoftedPassCoverTarget(t,liveBall,this.players,
     {xMin:F.x+24,xMax:F.x+F.w-24,yMin:F.y+24,yMax:F.y+F.h-24}):null;

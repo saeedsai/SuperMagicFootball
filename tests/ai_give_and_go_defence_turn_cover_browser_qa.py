@@ -10,7 +10,7 @@ js=fixture.split('<script type="module">',1)[1].split('</script>',1)[0]
 SCENARIO=r"""() => {
  const g=window.SupermagicFootball?.game;
  if(!g||!Array.isArray(g.players)||!g.driveAI)throw Error('live GameEngine unavailable');
- const F={x:150,y:155,w:2260.8,h:1220},rows=[];
+ const F={x:150,y:155,w:2260.8,h:1220},rows=[],flightRows=[];
  for(const team of [0,1])for(const agility of [100,1]){
   g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
   const dir=team===0?1:-1,defendingTeam=1-team;
@@ -46,7 +46,44 @@ SCENARIO=r"""() => {
   if(!(high.target.y>low.target.y+1.5))
    throw Error('second defender did not follow the carrier turn for team '+team+' '+JSON.stringify({high,low}));
  }
- return {rows,teams:[0,1],agility:[100,1],actualEngine:true};
+ for(const team of [0,1]){
+  g.init({home:0,away:1,mode:'quick',humans:0,options:{weather:'Clear'}});
+  g.cpuLevel=()=>4;
+  const dir=team===0?1:-1,defendingTeam=1-team;
+  const receiver=g.players.find(p=>p.t===team&&p.i===3);
+  const runner=g.players.find(p=>p.t===team&&p.i===4);
+  const primary=g.players.find(p=>p.t===defendingTeam&&!p.keeper&&p.i===3);
+  const support=g.players.find(p=>p.t===defendingTeam&&!p.keeper&&p.i===4);
+  if(!receiver||!runner||!primary||!support)throw Error('give-and-go flight defenders unavailable');
+  const x=F.x+F.w*.52,y=F.y+F.h*.5,target={x:x+dir*132,y:y+104};
+  for(const p of g.players)if(p!==receiver&&p!==runner&&p!==primary&&p!==support)
+   Object.assign(p,{down:true,stun:0,z:0,action:'idle',actionTimer:0,slideTimer:0});
+  Object.assign(receiver,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+   slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null});
+  Object.assign(runner,{x:target.x,y:target.y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,
+   aiAssistTarget:null,aiGiveAndGoRun:{receiverId:receiver.src.id,target,expires:2}});
+  const ballX=x-dir*30;
+  Object.assign(primary,{x:ballX+dir*25,y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+  const expected={x:x+dir*132*.56,y:y+104*.56};
+  Object.assign(support,{x:expected.x,y:expected.y,down:false,stun:0,invuln:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+  Object.assign(g.ball,{owner:null,attacker:team,lastTouchTeam:team,pass:true,passTeam:team,
+   passTarget:receiver.src.id,x:ballX,y,z:0,vx:dir*650,vy:0,vz:0,age:.08,
+   shot:null,strike:null,ordinaryShot:false,canCollect:0});
+  g.clock=1;g.matchState='play';
+  g.driveAI(support,1/60);g.driveAI(primary,1/60);
+  const actual=support.aiTarget,primaryTarget=primary.aiTarget;
+  flightRows.push({team,actual,expected,primaryTarget,ball:{x:ballX,y}});
+ }
+ for(const row of flightRows){
+  if(!row.actual||Math.hypot(row.actual.x-row.expected.x,row.actual.y-row.expected.y)>1.5)
+   throw Error('second defender did not screen the return lane during pass flight '+JSON.stringify(row));
+  if(!row.primaryTarget||Math.hypot(row.primaryTarget.x-row.ball.x,row.primaryTarget.y-row.ball.y)>120)
+   throw Error('primary presser abandoned the live pass during one-two flight '+JSON.stringify(row));
+ }
+ return {rows,flightRows,teams:[0,1],agility:[100,1],actualEngine:true};
 }"""
 
 with sync_playwright() as pw:
