@@ -70,8 +70,39 @@ with sync_playwright() as pw:
     rows.push(run(team,100,1));
     rows.push(run(team,100,0));
    }
+   function runFirstTouch(team,blocked,distance=400){
+    g.init({home:0,away:1,mode:'quick',humans:0});g.weather='Clear';g.options.difficulty=4;g.cpuLevel=()=>4;
+    const dir=team===0?1:-1,goalX=dir===1?field.x+field.w:field.x;
+    const shooter=g.player(team,3),passer=g.player(team,4),marker=g.player(1-team,3),
+     keeper=g.player(1-team,0),screens=[g.player(1-team,2),g.player(1-team,4),g.player(1-team,5)];
+    const y=middle,x=goalX-dir*distance,keep=new Set([shooter,passer,marker,keeper,...(blocked?screens:[])]);
+    for(const q of g.players)if(!keep.has(q)){q.down=true;q.stun=1;q.aiTarget=null;}
+    Object.assign(shooter,{x,y,z:0,down:false,stun:0,cd:0,aiTimer:0,aiTarget:null,action:'idle',actionTimer:0,
+     trickCd:99,firstTouchControlTimer:0,firstTouchPressure:0,aiAssistTarget:null,aiFirstTouchTarget:null,
+     aiFirstTouchOutletUntil:0,aiGiveAndGoRun:null,moveVX:0,moveVY:0,dx:dir,dy:0,face:dir,fatigue:0});
+    shooter.src={...shooter.src,shootAccuracy:100,superAbility:null,shot:null};
+    Object.assign(passer,{x:x-dir*180,y:y+120,z:0,down:true,stun:0,action:'idle',actionTimer:0});
+    Object.assign(marker,{x:x+dir*55,y:y+50,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+     moveVX:0,moveVY:0,dx:0,dy:0});
+    if(blocked)screens.forEach((q,index)=>Object.assign(q,{x:x+dir*200,y:[632,middle,898][index],z:0,
+     down:false,stun:0,cd:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,dx:0,dy:0}));
+    Object.assign(g.ball,{owner:null,pass:true,passFrom:passer.src.id,passTeam:team,passTarget:shooter.src.id,
+     attacker:team,lastTouchTeam:team,x,y,z:12,vx:dir*420,vy:0,vz:0,age:.18,canCollect:0,
+     shot:null,strike:null,ordinaryShot:false});
+    g.clock=10;g.take(shooter);
+    const firstTouch=shooter.firstTouchControlTimer>0,escape=!!shooter.aiFirstTouchTarget;
+    const oldRandom=Math.random;Math.random=()=>0;
+    try{g.driveAI(shooter,.016);}finally{Math.random=oldRandom;}
+    return {team,blocked,distance,firstTouch,escape,owner:g.ball.owner===shooter,
+     ordinaryShot:g.ball.ordinaryShot,action:shooter.action};
+   }
    const laneRows=[];for(const team of [0,1]){laneRows.push(runLane(team,false));laneRows.push(runLane(team,true));}
-   return {rows,laneRows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
+   const firstTouchRows=[];for(const team of [0,1]){
+    firstTouchRows.push(runFirstTouch(team,false,400));
+    firstTouchRows.push(runFirstTouch(team,true,400));
+    firstTouchRows.push(runFirstTouch(team,false,650));
+   }
+   return {rows,laneRows,firstTouchRows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
     teams:SupermagicFootball.teams.length};
   }''')
   assert result['buttons']==4,(label,result)
@@ -92,6 +123,17 @@ with sync_playwright() as pw:
    covered=next(row for row in lanes if row['blocked'])
    assert open_lane['shots']==1,(label,open_lane)
    assert covered['shots']==0,(label,covered)
+  for team in [0,1]:
+   first=[row for row in result['firstTouchRows'] if row['team']==team]
+   open_row=next(row for row in first if not row['blocked'] and row['distance']==400)
+   blocked_row=next(row for row in first if row['blocked'])
+   far_row=next(row for row in first if not row['blocked'] and row['distance']==650)
+   assert open_row['firstTouch'] and open_row['escape'],(label,open_row)
+   assert not open_row['owner'] and open_row['ordinaryShot'] and open_row['action']=='kick',(label,open_row)
+   assert blocked_row['firstTouch'] and blocked_row['escape'],(label,blocked_row)
+   assert blocked_row['owner'] and not blocked_row['ordinaryShot'],(label,blocked_row)
+   assert far_row['firstTouch'] and far_row['escape'],(label,far_row)
+   assert far_row['owner'] and not far_row['ordinaryShot'],(label,far_row)
   assert not errors,(label,errors)
   print('AI_FINISHING_PRESSURE_BROWSER_PASS',label,result,flush=True)
   context.close()
