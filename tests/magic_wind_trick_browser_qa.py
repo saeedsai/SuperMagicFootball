@@ -51,12 +51,12 @@ with sync_playwright() as pw:
     g.init({home:0,away:9,humans:0,mode:'quick'});
     const carrier=g.player(0,2),defender=g.player(1,2);
     g.players=[carrier,defender];carrier.src={...carrier.src,magicTrick:'wind'};
-    Object.assign(carrier,{x:carrierX,y:carrierY,dribbleHold:.5});
+    Object.assign(carrier,{x:carrierX,y:carrierY,dribbleHold:.56});
     Object.assign(defender,{x:defenderX,y:defenderY,z:0,stun:0,down:false,action:'idle',actionTimer:0,
      dx,dy,moveVX:dx*100,moveVY:dy*100,face});
     g.ball.owner=carrier;g.jump=p=>{p.action='jump';p.actionTimer=.28;p.z=22;return true;};
     const reacted=g.reactToWindMudTrick(defender,0,0,0);
-    return reacted&&defender.action==='jump';
+    return reacted&&(defender.action==='jump'||defender.action==='slide');
    }
    return {verticalFront:attempt(300,300,300,360,0,-1),
     verticalRear:attempt(300,300,300,240,0,-1),

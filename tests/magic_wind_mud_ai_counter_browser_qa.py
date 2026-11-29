@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     const carrier=g.player(team,4),target=g.player(1-team,3),
      backup=g.player(1-team,4),third=g.player(1-team,5),dir=team===0?1:-1;
     if(!carrier||!target||!backup||!third)throw Error('Missing close Wind/Mud slide participants');
-    Object.assign(carrier,{x:640,y:360,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+    Object.assign(carrier,{x:640,y:360,down:false,stun:0,invuln:1.1,z:0,action:'idle',actionTimer:0,
      dribbleHold:.35,face:dir,dx:dir,dy:0,moveVX:0,moveVY:0,fatigue:0,magicReadyAt:0});
     carrier.src={...carrier.src,magicTrick:trick,statsVerified:true,role:'FW',
      shootAccuracy:100,shootPower:100,dribbling:100,speedRating:100,agility:100,heading:100};

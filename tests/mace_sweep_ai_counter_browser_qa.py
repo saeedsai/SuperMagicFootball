@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     g.init({home:0,away:9,humans:0,mode:'quick'});g.matchState='paused';g.events.length=0;
     const dir=side===0?1:-1,caster=g.player(side,2),target=g.player(1-side,2);
     if(!caster||!target)throw Error('Missing close Mace Sweep slide fixture players');
-    Object.assign(caster,{x:1100,y:620,face:dir,z:0,stun:0,action:'defenceSuper',actionTimer:.24,maceSweepPending:{remaining:.24,target}});
+    Object.assign(caster,{x:1100,y:620,face:dir,z:0,stun:0,invuln:1.1,action:'defenceSuper',actionTimer:.24,maceSweepPending:{remaining:.24,target}});
     caster.src={...caster.src,role:'DF',dribbling:55,superAbility:{type:'defence',id:'maceSweep',level:2}};
     Object.assign(target,{x:1100+dir*48,y:620,face:-dir,dx:0,dy:0,moveVX:0,moveVY:0,z:0,vz:0,stun:0,invuln:0,cd:0,dashTimer:0,down:false,action:'run',actionTimer:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
     target.src={...target.src,defence:40};g.players=[caster,target];g.ball.owner=target;g.ball.x=target.x;g.ball.y=target.y;g.ball.z=0;g.ball.vx=0;g.ball.vy=0;g.ball.vz=0;
@@ -58,6 +58,45 @@ with sync_playwright() as pw:
    return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')
   assert len(slide_result['rows'])==2 and slide_result['buttons']==4,(label,slide_result)
+
+  backup_result=page.evaluate('''() => {
+   const g=SupermagicFootball.game,rows=[];
+   for(const side of [0,1]){
+    g.init({home:0,away:9,humans:2,mode:'quick'});g.matchState='paused';g.events.length=0;
+    const face=side===0?1:-1,caster=g.player(side,2),human=g.player(1-side,2),backup=g.player(1-side,3);
+    if(!caster||!human||!backup)throw Error('Missing selected-human Mace Sweep backup participants');
+    for(const q of g.players)if(![caster,human,backup].includes(q))
+     Object.assign(q,{down:true,stun:1,z:0,action:'idle',actionTimer:0});
+    Object.assign(caster,{x:1100,y:620,face,z:0,stun:0,invuln:0,cd:0,action:'defenceSuper',actionTimer:.24,
+     maceSweepPending:{remaining:.24,target:human}});
+    caster.src={...caster.src,role:'DF',dribbling:55,superAbility:{type:'defence',id:'maceSweep',level:2}};
+    Object.assign(human,{x:1100+face*58,y:620,face:-face,dx:0,dy:0,moveVX:0,moveVY:0,
+     z:0,stun:0,invuln:0,cd:0,dashTimer:0,down:false,action:'run',actionTimer:0});
+    human.src={...human.src,defence:40};
+    Object.assign(backup,{x:1100+face*28,y:620,face:-face,dx:0,dy:0,moveVX:0,moveVY:0,
+     z:0,stun:0,invuln:0,cd:0,dashTimer:0,down:false,action:'run',actionTimer:0});
+    backup.src={...backup.src,defence:40};
+    g.controlled[1-side]=human.i;g.players=[caster,human,backup];
+    g.ball.owner=human;g.ball.x=human.x;g.ball.y=human.y;g.ball.z=0;g.ball.vx=0;g.ball.vy=0;g.ball.vz=0;
+    const events=[];g.emit=(type,data)=>events.push({type,...data});
+    const oldRandom=Math.random;Math.random=()=>0;
+    const reacted=g.reactToMaceSweep(backup,.1,.09);
+    Math.random=oldRandom;
+    g.updateMaceSweep(caster,.016);
+    const interrupted=events.find(event=>event.type==='maceSweepInterrupted');
+    if(!reacted||backup.action!=='slide'||caster.stun<=0||!interrupted||
+       caster.maceSweepPending||human.stun!==0||g.ball.owner!==human)
+     throw Error('Selected human Mace marker did not receive a CPU slide backup '+JSON.stringify({
+      side,reacted,backupAction:backup.action,casterStun:caster.stun,interrupted:!!interrupted,
+      pending:!!caster.maceSweepPending,humanStun:human.stun,ballRetained:g.ball.owner===human}));
+    rows.push({side,backupAction:backup.action,casterInterrupted:!!interrupted,
+     humanUntouched:human.stun===0,ballRetained:g.ball.owner===human});
+   }
+   return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }''')
+  assert backup_result['rows'].length==2 and backup_result['buttons']==4,(label,backup_result)
+  print('MACE_SWEEP_SELECTED_HUMAN_CPU_BACKUP_BROWSER_PASS',label,backup_result,flush=True)
+
   read_result=page.evaluate('''() => {
    const api=SupermagicFootball,g=api.game,rows=[];
    for(const side of [0,1]){

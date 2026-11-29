@@ -31,7 +31,28 @@ const norm=(x,y)=>{const d=Math.hypot(x,y)||1;return{x:x/d,y:y/d};};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const resolve=method('resolveMaceSweep',{fieldAbility,stat,maceSweepDefensiveRead,clamp,norm,distance,
  F:mechanics.world.field,abilityLevel:()=>2,levelModifiers:()=>({stun:1}),maceSweepTargetReady,impactStun:()=>.8});
-const react=method('reactToMaceSweep',{fieldAbility,maceSweepDefensiveRead});
+const react=method('reactToMaceSweep',{fieldAbility,maceSweepDefensiveRead,maceSweepTargetReady,defenderFacesCarrier2D});
+function backupSetup(side=0,patch={}){
+ const face=side===0?1:-1,defendingTeam=1-side;
+ const caster={t:side,i:2,x:1100,y:620,face,z:0,stun:0,invuln:0,cd:0,action:'defenceSuper',actionTimer:.24,
+  maceSweepPending:null,src:{id:'mace-caster',name:'Mace caster',role:'DF',dribbling:55,
+   superAbility:{type:'defence',id:'maceSweep',level:2}}};
+ const human={t:defendingTeam,i:3,x:1100+face*58,y:620,face:-face,dx:0,dy:0,moveVX:0,moveVY:0,
+  z:0,stun:0,invuln:0,cd:0,dashTimer:0,down:false,action:'run',actionTimer:0,
+  src:{id:'human-marker',name:'Human marker',defence:40,dribbling:50}};
+ const backup={t:defendingTeam,i:4,x:1100+face*28,y:620,face:-face,dx:0,dy:0,moveVX:0,moveVY:0,
+  z:0,stun:0,invuln:0,cd:0,dashTimer:0,down:false,action:'run',actionTimer:0,
+  src:{id:'cpu-backup',name:'CPU backup',defence:40}};
+ Object.assign(human,patch.human||{});Object.assign(backup,patch.backup||{});
+ caster.maceSweepPending={remaining:.24,target:human};
+ let slides=0,jumps=0;
+ const game={players:[caster,human,backup],controlled:[],inControl:t=>t===defendingTeam,
+  ball:{owner:human,x:human.x,y:human.y,z:0,vx:0,vy:0,vz:0},events:[],
+  tackle(player,slide){slides++;assert.equal(slide,true);player.action='slide';player.actionTimer=.48;player.cd=.68;return true;},
+  jump(player){jumps++;player.action='jump';player.actionTimer=.28;player.z=22;return true;}};
+ game.controlled[defendingTeam]=human.i;
+ return{game,caster,human,backup,slides:()=>slides,jumps:()=>jumps};
+}
 function setup(side=0,patch={}){
  const face=side===0?1:-1;
  const defender={t:side,x:1100,y:620,face,keeper:false,stun:0,invuln:0,maceSweepPending:null,
@@ -220,5 +241,60 @@ test('Mace Sweep revalidates downed and shot-recovering targets at impact',()=>{
   assert.equal(state.cpu.stun,0);
   assert.equal(state.game.ball.owner,state.cpu,'recovery protection preserves possession');
   assert.equal(state.game.ball.vx,0,'a rejected sweep does not release the ball');
+ }
+});
+
+test('a selected human Mace Sweep marker gets one close CPU SHOOT-slide backup',()=>{
+ for(const side of [0,1])for(const fps of [30,60,120]){
+  const state=backupSetup(side);let remaining=.24,frames=0;
+  while(remaining>1e-9&&frames<fps&&state.backup.action!=='slide'){
+   react.call(state.game,state.backup,1/fps,.09);
+   remaining=Math.max(0,remaining-1/fps);frames++;
+  }
+  assert.equal(state.backup.action,'slide',`team ${side}, ${fps}Hz`);
+  assert.equal(state.slides(),1);assert.equal(state.jumps(),0);
+  assert.equal(state.human.action,'run');assert.equal(state.human.stun,0);
+  assert.equal(state.game.ball.owner,state.human,'backup does not take human control or possession');
+  assert.ok(remaining>0,'backup must start before the .24-second Mace tell expires');
+ }
+});
+
+test('Mace Sweep CPU backup yields to a human read, active counter, or selected marker authority',()=>{
+ for(const side of [0,1]){
+  const face=side===0?1:-1;
+  const cases=[
+   {human:{dx:-face,dy:0,moveVX:-face*180,moveVY:0,src:{id:'human-marker',name:'Human marker',defence:80,dribbling:50}}},
+   {human:{action:'slide',actionTimer:.2}},
+   {human:{action:'jump',actionTimer:.2,z:22}},
+   {human:{dashTimer:.2}}
+  ];
+  for(const patch of cases){
+   const state=backupSetup(side,patch);
+   assert.equal(react.call(state.game,state.backup,.1,.09),false,JSON.stringify(patch));
+   assert.equal(state.slides(),0);assert.equal(state.backup.action,'run');
+  }
+  const notSelected=backupSetup(side);
+  notSelected.game.controlled[1-side]=99;
+  assert.equal(react.call(notSelected.game,notSelected.backup,.1,.09),false);
+  assert.equal(notSelected.slides(),0);
+ }
+});
+
+test('Mace Sweep CPU backup requires a ready forward-lane defender and selects only the nearest teammate',()=>{
+ for(const side of [0,1]){
+  const face=side===0?1:-1;
+  for(const patch of [{backup:{x:1100+face*65,y:620}},{backup:{cd:.2}},{backup:{face:face}}]){
+   const state=backupSetup(side,patch);
+   assert.equal(react.call(state.game,state.backup,.1,.09),false,JSON.stringify(patch));
+   assert.equal(state.slides(),0);
+  }
+  const state=backupSetup(side);
+  const closer={...state.backup,i:5,x:1100+face*12,action:'run',actionTimer:0,cd:0,
+   src:{id:'closer-cpu',name:'Closer CPU',defence:40}};
+  state.game.players.push(closer);
+  assert.equal(react.call(state.game,state.backup,.1,.09),false,'farther CPU must not duplicate the backup');
+  assert.equal(state.slides(),0);
+  assert.equal(react.call(state.game,closer,.1,.09),true,'nearest CPU starts the one backup slide');
+  assert.equal(state.slides(),1);
  }
 });

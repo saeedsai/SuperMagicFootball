@@ -1883,9 +1883,58 @@ class GameEngine{
   this.swap(p.t);return true;
  }
  reactToMaceSweep(p,dt,reactionSeconds){
-  const threat=this.players.find(q=>q&&q.t!==p.t&&!q.keeper&&q.maceSweepPending?.target===p&&
-   fieldAbility(q.src)?.id==='maceSweep');
-  if(!threat){p.aiMaceSweepThreat=null;p.aiMaceSweepReaction=0;return false;}
+  const pendingThreats=this.players.filter(q=>q&&q.t!==p.t&&!q.keeper&&
+   q.maceSweepPending?.target&&fieldAbility(q.src)?.id==='maceSweep');
+  const threat=pendingThreats.find(q=>q.maceSweepPending.target===p);
+  const humanControlled=defender=>typeof this.inControl==='function'&&this.inControl(defender.t)&&
+   Number.isInteger(defender.i)&&Number.isInteger(this.controlled?.[defender.t])&&
+   this.controlled[defender.t]===defender.i;
+  const activeCounter=defender=>{
+   const z=Number(defender?.z);
+   return (Number.isFinite(z)&&z>20)||
+    (defender?.action==='slide'&&(Number(defender.actionTimer)||0)>0&&Number.isFinite(z)&&z<20)||
+    (defender?.action==='jump'&&(Number(defender.actionTimer)||0)>0)||
+    (Number(defender?.dashTimer)||0)>0;
+  };
+  if(!threat){
+   // A selected human marker keeps control. If they have not already read,
+   // jumped or slid, the nearest ready CPU teammate may intercept the caster.
+   let backupThreat=null;
+   const backupThreats=pendingThreats.filter(caster=>{
+    const target=caster.maceSweepPending.target;
+    return target&&this.players.includes(target)&&humanControlled(target)&&
+     maceSweepTargetReady(target,caster.t)&&Number.isFinite(Number(target.z))&&
+     Number(target.z)<=20&&!activeCounter(target)&&!maceSweepDefensiveRead(target,caster);
+   }).sort((a,b)=>distance(a,p)-distance(b,p));
+   for(const caster of backupThreats){
+    const backups=this.players.filter(q=>{
+     if(!q||q.t!==p.t||humanControlled(q)||!maceSweepTargetReady(q,caster.t)||
+      !Number.isFinite(Number(q.z))||Number(q.z)>20||activeCounter(q)||
+      !Number.isFinite(Number(q.cd))||Number(q.cd)>0||distance(caster,q)>64)return false;
+     let headingX=Number.isFinite(q.dx)?q.dx:0,headingY=Number.isFinite(q.dy)?q.dy:0;
+     let headingLength=Math.hypot(headingX,headingY);
+     if(headingLength<=.15){
+      headingX=Number.isFinite(q.moveVX)?q.moveVX:0;
+      headingY=Number.isFinite(q.moveVY)?q.moveVY:0;
+      headingLength=Math.hypot(headingX,headingY);
+     }
+     if(headingLength<=.15){headingX=q.face===-1?-1:1;headingY=0;headingLength=1;}
+     const gap=distance(caster,q);
+     return gap>0&&((caster.x-q.x)*headingX+(caster.y-q.y)*headingY)>=.25*gap*headingLength;
+    }).sort((a,b)=>distance(caster,a)-distance(caster,b));
+    if(backups[0]===p){backupThreat=caster;break;}
+   }
+   if(!backupThreat){p.aiMaceSweepThreat=null;p.aiMaceSweepReaction=0;return false;}
+   if(p.aiMaceSweepThreat!==backupThreat){
+    p.aiMaceSweepThreat=backupThreat;p.aiMaceSweepReaction=Math.max(0,Number(reactionSeconds)||0);
+   }
+   p.aiMaceSweepReaction=Math.max(0,(p.aiMaceSweepReaction||0)-Math.max(0,dt||0));
+   if(p.aiMaceSweepReaction<=1e-9){
+    p.aiMaceSweepReaction=Infinity;
+    return this.tackle(p,true);
+   }
+   return false;
+  }
   if(p.z>20||(p.dashTimer||0)>0||(p.action==='jump'&&(p.actionTimer||0)>0)||
     (p.action==='slide'&&(p.actionTimer||0)>0)){
    p.aiMaceSweepThreat=threat;p.aiMaceSweepReaction=0;return false;
@@ -1906,7 +1955,6 @@ class GameEngine{
   }
   return false;
  }
-
  reactToLightningTrick(p,dt,reactionSeconds){
   const threat=this.players.find(q=>q&&q.t!==p.t&&!q.keeper&&
    (q.lightningPending?.target===p||q.lightningPending?.backup===p));
