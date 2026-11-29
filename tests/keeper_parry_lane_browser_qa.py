@@ -153,7 +153,7 @@ with sync_playwright() as pw:
   assert len(result['lateRows'])==2,(kind,result)
   for row in result['lateRows']:
    assert row['parried'] and row['vy']<0,(kind,row)
-  assert.equal(result['outletRows'].length,4,(kind,result))
+  assert len(result['outletRows']) == 4, (kind, result)
   for row in result['outletRows']:
    assert row['parried'],(kind,row)
    if row['blocked']:
