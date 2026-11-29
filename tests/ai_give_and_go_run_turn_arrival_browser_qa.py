@@ -106,7 +106,7 @@ SCENARIO=r"""() => {
   finally{Math.random=originalRandom;}
   const event=g.events.slice(eventStart).reverse().find(e=>e?.type==='passIntent');
   midfieldRows.push({team,mode:event?.mode||null,passTarget:g.ball.passTarget,expected:receiver.src.id,
-   run:carrier.aiGiveAndGoRun||null,receiverX:receiver.x,receiverY:receiver.y,ballOwner:g.ball.owner===null,center});
+   run:carrier.aiGiveAndGoRun||null,receiverX:receiver.x,receiverY:receiver.y,ballVX:g.ball.vx,ballVY:g.ball.vy,ballOwner:g.ball.owner===null,center});
  }
  return {rows,momentumRows,midfieldRows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length,
   teams:app.teams?.filter(t=>!['concept_demo','crown_royals_reference'].includes(t.group)).length};
@@ -139,6 +139,8 @@ with sync_playwright() as pw:
    assert row['mode']=='giveAndGoStart' and row['passTarget']==row['expected'],(kind,row)
    assert row['run'] and row['run']['target'],(kind,row)
    assert row['ballOwner'],(kind,row)
+   assert direction*row['ballVX']>0,(kind,row)
+   assert abs(row['ballVY']/row['ballVX'])>.3,(kind,row)
    assert direction*(row['run']['target']['x']-row['receiverX'])>=70,(kind,row)
    assert 60<=abs(row['run']['target']['y']-row['receiverY'])<=104.001,(kind,row)
   for row in result['momentumRows']:

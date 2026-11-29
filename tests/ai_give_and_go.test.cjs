@@ -327,6 +327,8 @@ test('engine starts a safe midfield give-and-go from an ordinary support pass in
   const event=events.slice().reverse().find(item=>item?.type==='passIntent'&&item.player===carrier.src.id);
   assert.equal(game.ball.owner,null,'the ordinary support pass must enter live ball flight');
   assert.equal(game.ball.passTarget,receiver.src.id,'the support runner must receive the first pass');
+  assert.ok(dir*game.ball.vx>0,'the first pass travels toward the receiver in both attack directions');
+  assert.ok(Math.abs(game.ball.vy/game.ball.vx)>.3,'the first pass follows the receiver lane, not the separate return pocket');
   assert.equal(event?.mode,'giveAndGoStart','the pass must be marked as a midfield one-two');
   assert.equal(intent?.receiverId,receiver.src.id,'the original passer reserves the return receiver');
   assert.ok(dir*(intent.target.x-receiver.x)>=70,'the return run stays forward of the receiver');
