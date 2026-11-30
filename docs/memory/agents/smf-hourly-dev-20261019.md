@@ -6,21 +6,21 @@ Updated: 2026-11-30
 Deliver player-facing football gameplay, counterplay, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 teams / 2,676 players and ordering/ratios, six formations, four actions, compatible saves and offline play.
 
 ## Current checkpoint
-- Candidate 0.12.81.479 — AI-DRIBBLE-PRIMARY-CLOSING-EXIT-READ-01.
-- CPU dribble tricks now project the nearest ready defender's 120 ms closing/swept path against both exits, including when it is the only active opponent. A moving primary can close the preferred exit and force a safer CPU redirect; stationary/retreating primary pressure is not double-counted. Secondary static/closing reads, committed slides and human direction remain.
-- .478 Modular QA #46467807436 passed. Census #46467807334 preflight, preview and Node shards 0/2/3 passed; browser shard 2 failed only ai_dribble_trick_ready_threat_browser_qa.py because field-center x/y were scoped inside run(). .479 moves those coordinates to the enclosing team loop and adds the lone-primary Node/desktop/simulated-touch regressions.
-- .479 Modular QA #46471296151 exposed two test-contract failures (3,182/3,184 passed); the new primary-closing regression passed. The Rainbow 2D-facing fixture correction passed on rerun #46473151007 (3,183/3,184); the only remaining failure was this checkpoint's literal backslashes before the required Agent ID code ticks. Those backslashes are now removed. Exact-head rerun is pending.
+- Candidate 0.12.81.480 — AI-DRIBBLE-PRIMARY-STATIC-EXIT-BLOCK-01.
+- Human-selected dribble tricks now receive a capped lane penalty when the nearest ready defender physically occupies the chosen escape path/end pocket, even without closing velocity. Ordinary proximity remains in existing duel odds; deliberate human direction, CPU side selection, ten styles and all four actions remain.
+- .479 exact-head Modular QA #46473589098 passed (3,184 Node tests; source/data validation passed). Census #46473589082 failed browser shard 0 in ai_pass_receiver_cover_browser_qa.py (turn-away vs turn-into target identical) and browser shard 2 in ai_dribble_trick_ready_threat_browser_qa.py (failed static-marker trick correctly spilled possession but fixture expected ownership retained).
+- .480 fixes those fixture contracts, strengthens pass-cover test geometry with an elite 220-unit/s marker, and adds mirrored Node + actual-GameEngine desktop/simulated-touch tests for primary static body-block, clear exit and off-lane exit. Exact-head QA pending.
 
 ## Next smallest action
-Inspect exact-head .479 Modular QA and Full Regression Census. Fix confirmed failures without weakening active defender, slide, static secondary-marker or human-direction counterplay. Promote only after all four Node/four Chromium shards pass on the exact dev SHA; then independently verify main Census, Pages deployment and hosted bytes.
+Inspect exact-head .480 Modular QA and Full Regression Census. Fix confirmed failures without weakening dribble counterplay, human direction, pass-cover radius, or live-engine acceptance. Promote only after all four Node/four Chromium shards pass on exact dev SHA; then independently verify main Census, Pages deployment and hosted bytes.
 
 ## Ownership and exclusions
 Work directly on existing dev; no new branch, force-push, history rewrite, review/security/CI bypass or manual main promotion. Edit only permitted shared files and this agent's checkpoint. Preserve 223 teams, 2,676 players, six formations, exactly four actions, saves, offline/PWA and ten Career/Cup slots. No unapproved concept heroes, copied graphics, roster/stat edits or schema changes. No routine LAN/P2P work absent confirmed regression. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no physical-device or authenticated online-hosting claim.
 
 ## Evidence
-- Parent dev SHA: a551ee92faf6a9518d97211edb269b32e2bb9edd; main SHA: d2e993472304110243ddaf39b751cb444bcbd627.
-- .479 remains dev-only until exact-head Modular QA, all four Node/four Chromium Census shards, QA-gated promotion and independent Pages/hosted-byte verification.
-- #87 remains open; the branch-protection API is not accessible to this integration, so no protection claim is made. #86 and #48 remain open.
+- Parent dev SHA: 603ce4995e82077e611179c0cde1444c82f2f8ac; main SHA: d2e993472304110243ddaf39b751cb444bcbd627.
+- .479 Modular QA #46473589098 passed 3,184/3,184; Census #46473589082 failed only browser shards 0 and 2 as described above. .480 is not certified, promoted or deployed.
+- GitHub REST confirms dev.protected=false and main.protected=false. Branch-protection read returns 403 to this integration; #87 remains unresolved. #86 and #48 remain open.
 
 ## Cleanup
 Keep this checkpoint below 4 KiB and update only this agent's file.

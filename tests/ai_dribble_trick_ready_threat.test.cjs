@@ -9,7 +9,7 @@ test.before(async()=>{
  const {DRIBBLES:dribbles}=await import('../src/modules/dribbles.js');
  ENGINE=engine;DRIBBLES=dribbles;
 });
-function attempt(team,{nearestPatch={},farPatch={},nearestSrcPatch={},carrierSrcPatch={},style='stepovers',byAI=true,random=.4,multiDefender=false}={}){
+function attempt(team,{nearestPatch={},farPatch={},nearestSrcPatch={},carrierSrcPatch={},style='stepovers',byAI=true,random=.4,multiDefender=false,carrierPatch={}}={}){
  const game=new ENGINE.GameEngine({halfSeconds:120});
  game.init({home:0,away:1,mode:'quick',humans:0});
  const carrier=game.player(team,3),nearest=game.player(1-team,3),far=game.player(1-team,4);
@@ -19,6 +19,7 @@ function attempt(team,{nearestPatch={},farPatch={},nearestSrcPatch={},carrierSrc
  Object.assign(carrier,{x,y,z:0,down:false,stun:0,invuln:0,action:'run',actionTimer:0,
   dx:dir,dy:0,face:dir,moveVX:0,moveVY:0,cd:0,trickCd:0,dribbleCooldown:0,fatigue:0,breath:1});
  Object.assign(carrier.src,{dribbleType:style,dribbling:10,agility:10,stamina:80,...carrierSrcPatch});
+  Object.assign(carrier,carrierPatch);
  Object.assign(nearest,{x:multiDefender?x+dir*48:x+dir*40,y:multiDefender?y-dir*50:y-50,z:0,down:false,stun:0,invuln:0,action:'idle',actionTimer:0,
   dx:0,dy:0,face:-dir,moveVX:0,moveVY:0});
  Object.assign(nearest.src,{defence:100,aggression:100,...nearestSrcPatch});
@@ -190,6 +191,7 @@ test('AI-DRIBBLE-STATIC-EXIT-COVER-01: a stationary second marker occupying the 
   assert.ok(clearHuman.yDelta*dir>0,JSON.stringify({team,clearHuman}));
   const blockedHuman=attempt(team,{...common,byAI:false,farPatch:blockerPatch});
   assert.equal(blockedHuman.event.success,false,JSON.stringify({team,blockedHuman}));
+   assert.equal(blockedHuman.owner,false,JSON.stringify({team,blockedHuman}));
   assert.ok(blockedHuman.yDelta*dir>0,JSON.stringify({team,blockedHuman}));
   const blockedCpu=attempt(team,{...common,byAI:true,random:.4,farPatch:blockerPatch});
   assert.equal(blockedCpu.event.success,true,JSON.stringify({team,blockedCpu}));
@@ -222,5 +224,23 @@ test('AI-DRIBBLE-PRIMARY-CLOSING-EXIT-READ-01: CPU redirects only when the prima
   const human=attempt(team,{...common,nearestPatch:{...primaryBase,moveVY:-300},byAI:false});
   assert.equal(human.event.ai,false,JSON.stringify({team,human}));
   assert.ok(human.yDelta<0,JSON.stringify({team,human}));
+ }
+});
+
+
+test('AI-DRIBBLE-PRIMARY-STATIC-EXIT-BLOCK-01: a human-selected lane is countered by a primary already occupying it',()=>{
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,field=ENGINE.WORLD.field,x=field.x+field.w*.5,y=field.y+field.h*.5;
+  const common={style:'lightningCut',carrierSrcPatch:{dribbling:95,agility:95},nearestSrcPatch:{defence:1,aggression:1},
+   carrierPatch:{dx:0,dy:1,face:dir},byAI:false,random:.9};
+  const blocked=attempt(team,{...common,nearestPatch:{x:x+dir*70,y:y+53},farPatch:{down:true}});
+  assert.equal(blocked.event.success,false,JSON.stringify({team,blocked}));
+  assert.ok(blocked.yDelta>0,JSON.stringify({team,blocked}));assert.equal(blocked.owner,false,JSON.stringify({team,blocked}));
+  const clear=attempt(team,{...common,nearestPatch:{down:true},farPatch:{down:true}});
+  assert.equal(clear.event.success,true,JSON.stringify({team,clear}));assert.ok(clear.yDelta>0,JSON.stringify({team,clear}));
+  assert.equal(clear.owner,true,JSON.stringify({team,clear}));
+  const offLane=attempt(team,{...common,nearestPatch:{x:x+dir*70,y:y-53},farPatch:{down:true}});
+  assert.equal(offLane.event.success,true,JSON.stringify({team,offLane}));assert.ok(offLane.yDelta>0,JSON.stringify({team,offLane}));
+  assert.equal(offLane.owner,true,JSON.stringify({team,offLane}));
  }
 });

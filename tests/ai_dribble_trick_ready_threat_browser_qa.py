@@ -26,7 +26,7 @@ with sync_playwright() as pw:
         page.wait_for_function('!!window.SupermagicFootball?.game')
         result=page.evaluate("""() => {
             const game=SupermagicFootball.game,field={x:150,y:155,w:2260.8,h:1220};
-            const run=(team,nearestPatch={},farPatch={},byAI=true,multiDefender=false,random=.4,style='stepovers',carrierStats={},nearestStats={})=>{
+            const run=(team,nearestPatch={},farPatch={},byAI=true,multiDefender=false,random=.4,style='stepovers',carrierStats={},nearestStats={},carrierPatch={})=>{
                 game.init({home:0,away:1,mode:'quick',humans:0});game.weather='Clear';
                 const dir=team===0?1:-1,x=field.x+field.w*.5,y=field.y+field.h*.5;
                 const carrier=game.player(team,3),nearest=game.player(1-team,3),far=game.player(1-team,4);
@@ -35,6 +35,7 @@ with sync_playwright() as pw:
                 Object.assign(carrier,{x,y,z:0,down:false,stun:0,invuln:0,action:'run',actionTimer:0,
                     dx:dir,dy:0,face:dir,moveVX:0,moveVY:0,cd:0,trickCd:0,dribbleCooldown:0,fatigue:0,breath:1});
                 Object.assign(carrier.src,{dribbleType:style,dribbling:10,agility:10,stamina:80,...carrierStats});
+                Object.assign(carrier,carrierPatch);
                 Object.assign(nearest,{x:multiDefender?x+dir*48:x+dir*40,y:multiDefender?y-dir*50:y-50,z:0,down:false,stun:0,invuln:0,
                     action:'idle',actionTimer:0,dx:0,dy:0,face:-dir,moveVX:0,moveVY:0});
                 Object.assign(nearest.src,{defence:100,aggression:100,...nearestStats});
@@ -105,6 +106,15 @@ with sync_playwright() as pw:
                     false,false,.9,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
                 rows.push({team,teamDirection:dir,kind:'static-offlane-cover-cpu',...run(team,staticNearest,staticOffLane,
                     true,false,.4,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
+                rows.push({team,teamDirection:dir,kind:'primary-static-exit-human',...run(team,
+                    {x:x+dir*70,y:y+53},{down:true},false,false,.9,'lightningCut',
+                    {dribbling:95,agility:95},{defence:1,aggression:1},{dx:0,dy:1,face:dir})});
+                rows.push({team,teamDirection:dir,kind:'primary-clear-exit-human',...run(team,
+                    {down:true},{down:true},false,false,.9,'lightningCut',
+                    {dribbling:95,agility:95},{defence:1,aggression:1},{dx:0,dy:1,face:dir})});
+                rows.push({team,teamDirection:dir,kind:'primary-offlane-exit-human',...run(team,
+                    {x:x+dir*70,y:y-53},{down:true},false,false,.9,'lightningCut',
+                    {dribbling:95,agility:95},{defence:1,aggression:1},{dx:0,dy:1,face:dir})});
                 const strongCarrier={dribbling:95,agility:95},weakPrimary={defence:1,aggression:1};
                 const primaryBase={x:x+dir*80,y:y+50};
                 rows.push({team,kind:'primary-static-exit',...run(team,primaryBase,{down:true},
@@ -122,7 +132,7 @@ with sync_playwright() as pw:
         }""")
         assert result['buttons']==4,(kind,result)
         assert result['canonicalTeams']==223,(kind,result)
-        assert len(result['rows'])==66,(kind,result)
+        assert len(result['rows'])==72,(kind,result)
         for row in result['rows']:
             assert row['attempted'],(kind,row)
             if row['kind'] in ('downed','invulnerable','shot-down'):
@@ -162,11 +172,15 @@ with sync_playwright() as pw:
             elif row['kind']=='static-exit-cover-cpu':
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']<0,(kind,row)
             elif row['kind']=='static-exit-cover-human':
-                assert row['ai'] is False and row['success'] is False and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
+                assert row['ai'] is False and row['success'] is False and not row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
             elif row['kind']=='static-exit-cover-clear-human':
                 assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
             elif row['kind']=='static-offlane-cover-cpu':
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
+            elif row['kind']=='primary-static-exit-human':
+                assert row['ai'] is False and row['success'] is False and not row['owner'] and row['yDelta']>0,(kind,row)
+            elif row['kind'] in ('primary-clear-exit-human','primary-offlane-exit-human'):
+                assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']>0,(kind,row)
             elif row['kind'] in ('primary-static-exit','primary-retreating-exit'):
                 assert row['ai'] is True and row['owner'] and row['yDelta']<0,(kind,row)
             elif row['kind']=='primary-closing-exit':

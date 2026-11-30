@@ -3240,11 +3240,11 @@ class GameEngine{
    if(positiveRisk+2<negativeRisk)side=1;
    else if(negativeRisk+2<positiveRisk)side=-1;
   }
-  // The nearest human-side marker can counter only by actively closing the
-  // selected escape lane; generic pressure is already represented by dribbleOdds.
+  // The nearest human-side marker can counter by actively closing or physically
+  // occupying the selected escape lane; ordinary proximity stays in dribbleOdds.
   // This lane-specific read is capped at 10 percentage points.
   const primaryMarkerPenalty=!byAI&&close&&rival&&Math.abs(style.lateral)>1
-   ?Math.min(.10,Math.max(0,escapeRisk(side,[rival],false)-20)*.00125):0;
+   ?Math.min(.10,Math.max(0,escapeRisk(side,[rival],true)-20)*.00125):0;
   // A second human-side marker can shave at most 16 percentage points from
   // success, and only after closing at least 20 risk units into the chosen lane.
   // Stationary, retreating, airborne, downed and recovering markers add no penalty.

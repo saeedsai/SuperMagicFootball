@@ -511,7 +511,8 @@ with sync_playwright() as pw:
      const baselineSupportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
      if(!baselineSupportTarget)throw new Error('live engine did not provide the primary-turn baseline');
      Object.assign(primary,{x:baselineSupportTarget.x-dir*55,y:baselineSupportTarget.y,
-      moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+      moveVX:dir*220,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+     primary.src.agility=100;
      support.aiTarget=null;support.aiTimer=0;support.aiAssistTarget=null;
      g.driveAI(support,.016);
      const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
