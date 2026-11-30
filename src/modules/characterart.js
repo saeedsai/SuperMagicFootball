@@ -757,7 +757,9 @@ const CHARACTER_ART=(()=>{
   const idleGazePose=idleBreath&&!opt.hurt&&!opt.cry&&!opt.reducedFlash?idleGaze(opt.time,p.i):{x:0,y:0};
   const receiveGaze=opt.receiveGaze&&Number.isFinite(opt.receiveGaze.x)&&Number.isFinite(opt.receiveGaze.y)
    ?{x:clamp(opt.receiveGaze.x,-2.1,2.1),y:clamp(opt.receiveGaze.y,-1.35,1.35)}:null;
-  const gaze=receiveGaze||idleGazePose;
+  const ballGaze=opt.ballGaze&&Number.isFinite(opt.ballGaze.x)&&Number.isFinite(opt.ballGaze.y)
+   ?{x:clamp(opt.ballGaze.x,-1.45,1.45),y:clamp(opt.ballGaze.y,-.95,.95)}:null;
+  const gaze=receiveGaze||ballGaze||idleGazePose;
   const turnLean=turnCounterLean(opt.turnLag,view?.side);
   const shieldLean=clamp(Number(opt.carryShieldLean)||0,-.095,.095);
   const headLean=headTurnCounterLean(opt.turnLag,view?.side);

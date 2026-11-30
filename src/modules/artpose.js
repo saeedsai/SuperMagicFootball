@@ -139,6 +139,25 @@ const ARTPOSE=(()=>{
   // the player's facing so a ball in front remains a positive local gaze.
   return {x:clamp(dx*side/gap*2.1*focus,-2.1,2.1),y:clamp(dy/gap*1.35*focus,-1.35,1.35)};
  }
+ function offBallGaze(player,ball,view){
+  if(!player||player.preview||player.action!=='idle'||!ball||ball.owner===player||
+   ![player.x,player.y,ball.x,ball.y].every(Number.isFinite))return null;
+  const movementX=Number.isFinite(player.moveVX)?player.moveVX:Number.isFinite(player.vx)?player.vx:0;
+  const movementY=Number.isFinite(player.moveVY)?player.moveVY:Number.isFinite(player.vy)?player.vy:0;
+  const inputX=Number.isFinite(player.dx)?player.dx:0,inputY=Number.isFinite(player.dy)?player.dy:0;
+  if(Math.hypot(movementX,movementY)>34||Math.hypot(inputX,inputY)>.2)return null;
+  const height=Number.isFinite(ball.z)?Math.max(0,ball.z):0;
+  const currentDx=ball.x-player.x,currentDy=ball.y-height-player.y,currentGap=Math.hypot(currentDx,currentDy);
+  if(!Number.isFinite(currentGap)||currentGap<28||currentGap>460)return null;
+  const vx=Number.isFinite(ball.vx)?ball.vx:0,vy=Number.isFinite(ball.vy)?ball.vy:0;
+  const vz=Number.isFinite(ball.vz)?ball.vz:0,speed=Math.hypot(vx,vy);
+  const leadSeconds=speed>1?Math.min(.08,22/speed):0;
+  const dx=currentDx+vx*leadSeconds,dy=currentDy+(vy-vz)*leadSeconds,gap=Math.hypot(dx,dy);
+  if(!Number.isFinite(gap)||gap<28||gap>460)return null;
+  const focus=clamp((460-gap)/300,0,1);if(focus<.04)return null;
+  const side=Number(view?.side)<0?-1:1;
+  return {x:clamp(dx*side/gap*1.45*focus,-1.45,1.45),y:clamp(dy/gap*.95*focus,-.95,.95)};
+ }
  function receivePose(actionTimer,pressure=0){
   const remaining=clamp((Number(actionTimer)||0)/.29,0,1),danger=clamp(Number(pressure)||0,0,1);
   const wave=Math.sin(Math.PI*remaining);
@@ -218,7 +237,7 @@ const ARTPOSE=(()=>{
   if(cooldown>.08&&cooldown<=.420001)return {action:'keeperRecover',diveElapsed:.6,actionTimer:Math.min(.34,cooldown-.08),diveDy};
   return {action:'idle',diveElapsed:0,actionTimer:0,diveDy:0};
  }
-  return Object.freeze({easeHeading,gait,runPhase,runFootPose,keeperDiveReach,keeperPose,settleStride,carryShieldPose,receivePose,receiveGaze,confusionPose,shotImpactLaunchPose,shotImpactDownPose,shotImpactRecoveryPose,passFollowThrough,keeperRelease,keeperGrip,penaltyKeeperVisual});
+  return Object.freeze({easeHeading,gait,runPhase,runFootPose,keeperDiveReach,keeperPose,settleStride,carryShieldPose,receivePose,receiveGaze,offBallGaze,confusionPose,shotImpactLaunchPose,shotImpactDownPose,shotImpactRecoveryPose,passFollowThrough,keeperRelease,keeperGrip,penaltyKeeperVisual});
 })();
 
 export {ARTPOSE};
