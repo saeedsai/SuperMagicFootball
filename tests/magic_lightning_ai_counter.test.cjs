@@ -31,7 +31,9 @@ const readStart=engine.indexOf('function lightningDefenderRead('),readEnd=readSt
 assert.ok(readStart>=0&&readEnd>readStart,'Lightning grounded-read helper exists');
 const lightningDefenderRead=vm.runInNewContext('('+engine.slice(readStart,readEnd)+')',{defenderFacesCarrier2D:face2d,stat});
 const resolve=method('resolveLightningTrick',{distance,lightningTargetReady,lightningDefenderRead,lightningDefenderCounters});
-const updateCounterpress=method('updateMagicReadCounterpress');
+const updateStart=engine.indexOf('\n  updateMagicReadCounterpress('),updateEnd=updateStart<0?-1:engine.indexOf('\n  }',updateStart)+4;
+assert.ok(updateStart>=0&&updateEnd>updateStart,'extract updateMagicReadCounterpress');
+const updateCounterpress=vm.runInNewContext('({'+engine.slice(updateStart+3,updateEnd)+'})').updateMagicReadCounterpress;
 function setup(side=0,patch={}){
  const caster={t:1-side,keeper:false,x:1080,y:620,lightningPending:null};
  const cpu={t:side,x:1120,y:620,z:0,stun:0,action:'run',actionTimer:0,
