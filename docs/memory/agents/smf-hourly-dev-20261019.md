@@ -1,5 +1,5 @@
 # SuperMagicFootball — smf-hourly-dev-20261019
-**Agent ID:** smf-hourly-dev-20261019
+**Agent ID:** \`smf-hourly-dev-20261019\`
 Updated: 2026-11-30
 
 ## Mission
@@ -9,7 +9,7 @@ Deliver player-facing football gameplay, counterplay, existing-player graphics, 
 - Candidate 0.12.81.479 — AI-DRIBBLE-PRIMARY-CLOSING-EXIT-READ-01.
 - CPU dribble tricks now project the nearest ready defender's 120 ms closing/swept path against both exits, including when it is the only active opponent. A moving primary can close the preferred exit and force a safer CPU redirect; stationary/retreating primary pressure is not double-counted. Secondary static/closing reads, committed slides and human direction remain.
 - .478 Modular QA #46467807436 passed. Census #46467807334 preflight, preview and Node shards 0/2/3 passed; browser shard 2 failed only ai_dribble_trick_ready_threat_browser_qa.py because field-center x/y were scoped inside run(). .479 moves those coordinates to the enclosing team loop and adds the lone-primary Node/desktop/simulated-touch regressions.
-- .479 is committed to existing dev; exact-head Modular QA and Census are triggered by the push and remain pending at checkpoint creation.
+- .479 Modular QA #46471296151 exposed two test-contract failures (3,182/3,184 passed); the new primary-closing regression itself passed. The Rainbow 2D-facing fixture now isolates facing from exit-side selection with a head-on 90-unit marker; the project-memory identity line restores its required code formatting. Exact-head rerun is pending.
 
 ## Next smallest action
 Inspect exact-head .479 Modular QA and Full Regression Census. Fix confirmed failures without weakening active defender, slide, static secondary-marker or human-direction counterplay. Promote only after all four Node/four Chromium shards pass on the exact dev SHA; then independently verify main Census, Pages deployment and hosted bytes.

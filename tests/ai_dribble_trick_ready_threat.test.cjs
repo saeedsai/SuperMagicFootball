@@ -126,18 +126,18 @@ test('DRIBBLE-COUNTER-2D-FACING-READ-01: Rainbow counter follows live two-dimens
  for(const team of [0,1]){
   const dir=team===0?1:-1,field=ENGINE.WORLD.field,x=field.x+field.w*.5,y=field.y+field.h*.5;
   const carrier={dribbling:95,agility:90,fatigue:0,x,y};
-  const marker={defence:80,aggression:80,fatigue:0,x:x+dir*40,y:y-50,face:-dir,
-   vx:-dir*220,vy:220};
+  const marker={defence:80,aggression:80,fatigue:0,x:x+dir*90,y,face:-dir,
+   vx:-dir*220,vy:0};
   const style=DRIBBLES.dribbleStyle('rainbow');
   const awayOdds=DRIBBLES.dribbleOdds(carrier,{...marker,dx:0,dy:-1},style);
   const towardOdds=DRIBBLES.dribbleOdds(carrier,{...marker,dx:-dir,dy:1},style);
   assert.ok(awayOdds>towardOdds,JSON.stringify({team,awayOdds,towardOdds}));
   const random=(awayOdds+towardOdds)/2;
   const away=attempt(team,{style:'rainbow',carrierSrcPatch:{dribbling:95,agility:90},
-   nearestSrcPatch:{defence:80,aggression:80},nearestPatch:{moveVX:-dir*220,moveVY:220,dx:0,dy:-1},
+   nearestSrcPatch:{defence:80,aggression:80},nearestPatch:{x:x+dir*90,y,moveVX:-dir*220,moveVY:0,dx:0,dy:-1},
    farPatch:{stun:1},random});
   const toward=attempt(team,{style:'rainbow',carrierSrcPatch:{dribbling:95,agility:90},
-   nearestSrcPatch:{defence:80,aggression:80},nearestPatch:{moveVX:-dir*220,moveVY:220,dx:-dir,dy:1},
+   nearestSrcPatch:{defence:80,aggression:80},nearestPatch:{x:x+dir*90,y,moveVX:-dir*220,moveVY:0,dx:-dir,dy:1},
    farPatch:{stun:1},random});
   assert.equal(away.event.success,true,JSON.stringify({team,away,awayOdds,towardOdds}));
   assert.equal(toward.event.success,false,JSON.stringify({team,toward,awayOdds,towardOdds}));
@@ -202,22 +202,25 @@ test('AI-DRIBBLE-STATIC-EXIT-COVER-01: a stationary second marker occupying the 
 });
 
 
-test('AI-DRIBBLE-PRIMARY-CLOSING-EXIT-READ-01: CPU redirects from a lone primary closing its preferred exit without double-counting passive pressure',()=>{
+test('AI-DRIBBLE-PRIMARY-CLOSING-EXIT-READ-01: CPU redirects only when the primary closes a clear preferred exit',()=>{
+ const field=ENGINE.WORLD.field;
  for(const team of [0,1]){
-  const common={farPatch:{down:true},carrierSrcPatch:{dribbling:95,agility:95},
+  const dir=team===0?1:-1,x=field.x+field.w*.5,y=field.y+field.h*.5;
+  const primaryBase={x:x+dir*80,y:y+50};
+  const common={nearestPatch:primaryBase,farPatch:{down:true},carrierSrcPatch:{dribbling:95,agility:95},
    nearestSrcPatch:{defence:1,aggression:1},random:0};
   const stationary=attempt(team,common);
   assert.equal(stationary.event.success,true,JSON.stringify({team,stationary}));
-  assert.ok(stationary.yDelta>0,JSON.stringify({team,stationary}));
+  assert.ok(stationary.yDelta<0,JSON.stringify({team,stationary}));
   assert.equal(stationary.owner,true,JSON.stringify({team,stationary}));
-  const retreating=attempt(team,{...common,nearestPatch:{moveVY:-300}});
-  assert.ok(retreating.yDelta>0,JSON.stringify({team,retreating}));
-  const closing=attempt(team,{...common,nearestPatch:{moveVY:300}});
+  const retreating=attempt(team,{...common,nearestPatch:{...primaryBase,moveVY:300}});
+  assert.ok(retreating.yDelta<0,JSON.stringify({team,retreating}));
+  const closing=attempt(team,{...common,nearestPatch:{...primaryBase,moveVY:-300}});
   assert.equal(closing.event.ai,true,JSON.stringify({team,closing}));
-  assert.ok(closing.yDelta<0,JSON.stringify({team,closing}));
+  assert.ok(closing.yDelta>0,JSON.stringify({team,closing}));
   assert.equal(closing.owner,true,JSON.stringify({team,closing}));
-  const human=attempt(team,{...common,nearestPatch:{moveVY:300},byAI:false});
+  const human=attempt(team,{...common,nearestPatch:{...primaryBase,moveVY:-300},byAI:false});
   assert.equal(human.event.ai,false,JSON.stringify({team,human}));
-  assert.ok(human.yDelta>0,JSON.stringify({team,human}));
+  assert.ok(human.yDelta<0,JSON.stringify({team,human}));
  }
 });

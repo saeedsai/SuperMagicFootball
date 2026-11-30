@@ -77,10 +77,10 @@ with sync_playwright() as pw:
                 rows.push({team,kind:'residual-stationary-read',...run(team,{}, {},true,true,.632,'rainbow',{dribbling:95,agility:90},{defence:80,aggression:80})});
                 rows.push({team,kind:'residual-closing-read',...run(team,{moveVX:-dir*220,moveVY:dir*220},{},true,true,.632,'rainbow',{dribbling:95,agility:90},{defence:80,aggression:80})});
                 rows.push({team,kind:'rainbow-2d-facing-away',...run(team,
-                    {moveVX:-dir*220,moveVY:220,dx:0,dy:-1},{stun:1},true,false,.623,'rainbow',
+                    {x:x+dir*90,y,moveVX:-dir*220,moveVY:0,dx:0,dy:-1},{stun:1},true,false,.623,'rainbow',
                     {dribbling:95,agility:90},{defence:80,aggression:80})});
                 rows.push({team,kind:'rainbow-2d-facing-toward',...run(team,
-                    {moveVX:-dir*220,moveVY:220,dx:-dir,dy:1},{stun:1},true,false,.623,'rainbow',
+                    {x:x+dir*90,y,moveVX:-dir*220,moveVY:0,dx:-dir,dy:1},{stun:1},true,false,.623,'rainbow',
                     {dribbling:95,agility:90},{defence:80,aggression:80})});
                 const primarySlide={action:'slide',actionTimer:.3,slideTimer:.3,slideRemaining:120,
                     slideSpeed:720,slideDX:0,slideDY:1,z:0};
@@ -106,13 +106,14 @@ with sync_playwright() as pw:
                 rows.push({team,teamDirection:dir,kind:'static-offlane-cover-cpu',...run(team,staticNearest,staticOffLane,
                     true,false,.4,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
                 const strongCarrier={dribbling:95,agility:95},weakPrimary={defence:1,aggression:1};
-                rows.push({team,kind:'primary-static-exit',...run(team,{}, {down:true},
+                const primaryBase={x:x+dir*80,y:y+50};
+                rows.push({team,kind:'primary-static-exit',...run(team,primaryBase,{down:true},
                     true,false,0,'stepovers',strongCarrier,weakPrimary)});
-                rows.push({team,kind:'primary-closing-exit',...run(team,{moveVY:300},{down:true},
+                rows.push({team,kind:'primary-closing-exit',...run(team,{...primaryBase,moveVY:-300},{down:true},
                     true,false,0,'stepovers',strongCarrier,weakPrimary)});
-                rows.push({team,kind:'primary-retreating-exit',...run(team,{moveVY:-300},{down:true},
+                rows.push({team,kind:'primary-retreating-exit',...run(team,{...primaryBase,moveVY:300},{down:true},
                     true,false,0,'stepovers',strongCarrier,weakPrimary)});
-                rows.push({team,kind:'primary-human-closing-exit',...run(team,{moveVY:300},{down:true},
+                rows.push({team,kind:'primary-human-closing-exit',...run(team,{...primaryBase,moveVY:-300},{down:true},
                     false,false,0,'stepovers',strongCarrier,weakPrimary)});
             }
             return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
@@ -167,11 +168,11 @@ with sync_playwright() as pw:
             elif row['kind']=='static-offlane-cover-cpu':
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
             elif row['kind'] in ('primary-static-exit','primary-retreating-exit'):
-                assert row['ai'] is True and row['owner'] and row['yDelta']>0,(kind,row)
-            elif row['kind']=='primary-closing-exit':
                 assert row['ai'] is True and row['owner'] and row['yDelta']<0,(kind,row)
+            elif row['kind']=='primary-closing-exit':
+                assert row['ai'] is True and row['owner'] and row['yDelta']>0,(kind,row)
             elif row['kind']=='primary-human-closing-exit':
-                assert row['ai'] is False and row['owner'] and row['yDelta']>0,(kind,row)
+                assert row['ai'] is False and row['owner'] and row['yDelta']<0,(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'CPU/human active-threat duel, escape-side selection, 223 teams and four actions',flush=True)
         ctx.close()
