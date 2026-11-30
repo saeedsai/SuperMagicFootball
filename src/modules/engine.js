@@ -3371,26 +3371,25 @@ class GameEngine{
    keeperDistributionReceiverReady(q,20)&&
    (q.x-p.x)*forward>70&&distance(p,q)>=120&&distance(p,q)<920)
    .map(q=>{
-    // Check the actual led landing point, not just the runner's old position.
-    const leadX=Number.isFinite(q.moveVX)?clamp(q.moveVX*.14,-35,35):0;
-    const leadY=Number.isFinite(q.moveVY)?clamp(q.moveVY*.14,-35,35):0;
-    const landing={x:q.x+leadX,y:q.y+leadY};
-    return {q,landing,safe:this.keeperPassingLane(p,landing,480,0)};
+    // Lead along the receiver's bounded Agility-limited turn, not stale straight-line momentum.
+    // Reuse this exact projection for both corridor safety and the eventual ground-roll launch.
+    const lead=supportRunReceiverLead(q,.14,35);
+    const landing={x:q.x+lead.x,y:q.y+lead.y};
+    return {q,landing,lead,safe:this.keeperPassingLane(p,landing,480,0)};
    })
    // Rollouts are deliberate safe ground passes: do not roll to a teammate
    // who cannot stand to receive, or blindly into an occupied receiving lane.
    .filter(v=>v.safe.clear)
    .sort((a,b)=>keeperOutletScore(p,a.landing,a.safe)-
                 keeperOutletScore(p,b.landing,b.safe));
-  const receiver=candidates[0]?.q;
+  const option=candidates[0],receiver=option?.q;
   // Deliberately keep the catch if every lane is covered: do not fall back
   // to a blind rollout, and do not consume an outfield dribble input.
   if(!receiver)return false;
   const quality=stat(p,'passing');
   const speed=300+quality*1.4;
-  const leadX=Number.isFinite(receiver.moveVX)?Math.max(-35,Math.min(35,receiver.moveVX*.14)):0;
-  const leadY=Number.isFinite(receiver.moveVY)?Math.max(-35,Math.min(35,receiver.moveVY*.14)):0;
-  this.freeBall(p,receiver.x-p.x+leadX,receiver.y-p.y+leadY,speed,{power:4,z:10,vz:0,pass:true});
+  this.freeBall(p,receiver.x-p.x+option.lead.x,receiver.y-p.y+option.lead.y,
+   speed,{power:4,z:10,vz:0,pass:true});
   this.ball.passTarget=receiver.src.id;
   this.manualSwitchGrace[p.t]=Math.max(this.manualSwitchGrace[p.t]||0,1.25);
   p.keeperHold=0;p.action='keeperThrow';p.actionTimer=.42;p.keeperReleasePoseDuration=p.actionTimer;
