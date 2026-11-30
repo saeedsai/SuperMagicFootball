@@ -2843,8 +2843,13 @@ function defensiveUntargetedPassCoverTarget(team,ball,bounds,defender=null,defen
    };
    const controlQuality=rating(runner.src?.dribbling)*.70+rating(runner.src?.agility)*.30;
    const controlBonus=clampTo((controlQuality-50)*.20,-10,10);
+   // Prefer a receiver already facing goal, but let genuine forward momentum
+   // override a stale facing value. This is only a bounded outlet tie-break.
+   const face=Number(runner.face);
+   const facingBonus=Number.isFinite(face)&&Math.abs(face)>.1&&forwardRun<110?
+    clampTo(dir*face,-1,1)*4:0;
    const touchRoomBonus=firstTouchRoomBonus(target,arrivalMarkers);
-   const score=forward*.32+Math.min(nearest,300)*.50+forwardRun*.08-range*.24+controlBonus+touchRoomBonus;
+   const score=forward*.32+Math.min(nearest,300)*.50+forwardRun*.08-range*.24+controlBonus+facingBonus+touchRoomBonus;
    if(!best||score>best.score+1e-9)best={runner,target,score};
   }
   return best?{runner:best.runner,target:best.target}:null;

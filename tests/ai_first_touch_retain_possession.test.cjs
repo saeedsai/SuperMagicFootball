@@ -303,3 +303,29 @@ test('CPU releases a validated one-touch through ball from a pressured first tou
   assert.equal(human.game.controlledPlayer(0),human.carrier);
  }finally{Math.random=originalRandom;}
 });
+
+
+test('pressured first-touch outlet breaks equal-safety ties toward a receiver already facing goal',async()=>{
+ const ENGINE=await loadEngine(),AI=await loadAI();
+ for(const defendingTeam of [0,1]){
+  const f=prepareEngine(ENGINE,defendingTeam),{game,carrier,runner,primary,support,field}=f;
+  const dir=carrier.t===0?1:-1,alternate=game.player(carrier.t,5);
+  const target={x:carrier.x+dir*350,y:carrier.y+160};
+  const ready=(p,face)=>Object.assign(p,{x:target.x,y:target.y,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0,dx:0,dy:0,
+   aiAssistTarget:null,firstTouchControlTimer:0,face});
+  ready(runner,-dir);ready(alternate,dir);
+  runner.src.dribbling=alternate.src.dribbling=50;
+  runner.src.agility=alternate.src.agility=50;
+  Object.assign(primary,{x:carrier.x+dir*55,y:carrier.y-78,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0});
+  Object.assign(support,{x:carrier.x-dir*150,y:carrier.y+20,down:false,stun:0,z:0,
+   action:'idle',actionTimer:0,slideTimer:0,moveVX:0,moveVY:0});
+  Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68});
+  const bounds={xMin:field.x+24,xMax:field.x+field.w-24,yMin:field.y+24,yMax:field.y+field.h-24};
+  const selected=AI.attackingFirstTouchOutlet(game.players,carrier.t,carrier,bounds);
+  assert.ok(selected,JSON.stringify({defendingTeam,selected}));
+  assert.equal(selected.runner,alternate,
+   'the equally safe forward-facing teammate should win the bounded outlet tie-break on team '+carrier.t);
+ }
+});

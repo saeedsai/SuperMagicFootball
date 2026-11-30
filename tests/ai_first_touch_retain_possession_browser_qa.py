@@ -282,5 +282,47 @@ with sync_playwright() as pw:
    assert row['early']['mode'] is None and row['early']['owner'],(kind,row)
   assert through_ball['human']['mode'] is None and through_ball['human']['owner'] and through_ball['human']['controlled'],(kind,through_ball)
   print('PASS',kind,'pressured first-touch one-touch through balls use the validated moving-runner pocket on both teams; early and selected-human control fall back',flush=True)
+
+   facing=page.evaluate("""() => {
+    const g=SupermagicFootball.game,rows=[],field={x:0,y:0,w:2260.8,h:1530};
+    for(const defendingTeam of [0,1]){
+     g.init({home:0,away:1,mode:'quick',humans:0});
+     const attackingTeam=1-defendingTeam,dir=attackingTeam===0?1:-1,
+      carrier=g.player(attackingTeam,3),runner=g.player(attackingTeam,4),
+      alternate=g.player(attackingTeam,5),primary=g.player(defendingTeam,3),
+      support=g.player(defendingTeam,4),x=field.x+field.w*.52,y=field.y+field.h*.5,
+      target={x:x+dir*350,y:y+160},keep=new Set([carrier,runner,alternate,primary,support]);
+     for(const q of g.players)if(!keep.has(q)&&!q.keeper){q.down=true;q.stun=0;q.z=0;}
+     const ready=(p,face)=>Object.assign(p,{down:false,stun:0,z:0,action:'idle',actionTimer:0,
+      slideTimer:0,moveVX:0,moveVY:0,dx:0,dy:0,aiTimer:0,aiTarget:null,
+      aiAssistTarget:null,firstTouchControlTimer:0,face});
+     Object.assign(carrier,{x,y,moveVX:0,moveVY:0,down:false,stun:0,z:0,action:'idle',
+      actionTimer:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,aiGiveAndGoRun:null,cd:0,trickCd:1});
+     ready(runner,-dir);ready(alternate,dir);
+     Object.assign(runner,{x:target.x,y:target.y});Object.assign(alternate,{x:target.x,y:target.y});
+     runner.src.dribbling=alternate.src.dribbling=50;
+     runner.src.agility=alternate.src.agility=50;
+     Object.assign(primary,{x:x+dir*55,y:y-78,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+      slideTimer:0,moveVX:0,moveVY:0,face:-dir});
+     Object.assign(support,{x:x-dir*150,y:y+20,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+      slideTimer:0,moveVX:0,moveVY:0,face:dir});
+     g.clock=10;g.take(carrier);
+     Object.assign(carrier,{firstTouchControlTimer:0,firstTouchPressure:.8,firstTouchOutletReadTimer:.68,
+      aiFirstTouchOutletUntil:g.clock+.68,aiFirstTouchTarget:null,aiAssistTarget:null,
+      aiGiveAndGoRun:null,aiTimer:0,aiTarget:null,cd:0,trickCd:1,comboCooldown:10});
+     let picked=null;const originalPass=g.pass,originalRandom=Math.random;
+     g.pass=function(p,longPass,cross,options){picked=options?.preferredTarget?.src?.id??null;return false;};
+     try{Math.random=()=>0;g.driveAI(carrier,1/60);}
+     finally{g.pass=originalPass;Math.random=originalRandom;}
+     rows.push({defendingTeam,picked,expected:alternate.src.id,backward:runner.src.id,
+      owner:g.ball.owner===carrier});
+    }
+    return {rows,teams:SupermagicFootball.teams.length,
+     buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+   }""")
+   assert facing['teams']>=223 and facing['buttons']==4,(kind,facing)
+   for row in facing['rows']:
+    assert row['picked']==row['expected'] and row['picked']!=row['backward'] and row['owner'],(kind,row)
+   print('PASS',kind,'first-touch outlet prefers the forward-facing equal-safety receiver on both teams',flush=True)
   ctx.close()
  browser.close()
