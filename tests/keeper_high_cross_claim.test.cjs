@@ -68,9 +68,9 @@ test('keeper yields to a clearly closer active receiver or teammate but ignores 
  }
  const missing=AI.keeperHighCrossClaimTarget(f.keeper,{...f.ball,passTarget:'missing-receiver'},[f.keeper],f.bounds);
  assert.ok(missing,'a missing target ID must not disable a safe unassigned-cross claim');
- const unavailable={...f.receiver,down:true,stun:1,action:'shotDown'};
+ const unavailableReceiver={...f.receiver,down:true,stun:1,action:'shotDown'};
  const liveChallenger=player('live-alternate-challenger',1,f.target.x,f.target.y);
- assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,unavailable,liveChallenger],f.bounds),null,
+ assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,unavailableReceiver,liveChallenger],f.bounds),null,
   'a different active attacker still wins the landing race');
 });
 
