@@ -2735,6 +2735,10 @@ class GameEngine{
   });
   if(directCounterDefender){
    directCounterDefender.magicReadCueTimer=Math.max(Number(directCounterDefender.magicReadCueTimer)||0,.48);
+   // A CPU that directly reads the named Trick earns the same short movement-only
+   // follow-through as a second-defender screen read; selected humans keep control.
+   if(!selectedHuman(directCounterDefender))
+    directCounterDefender.magicReadCounterpressTimer=Math.max(Number(directCounterDefender.magicReadCounterpressTimer)||0,.42);
   }
   // A second defender visibly screening the forward carry lane can read a
   // counterable named Magic Trick during the pressured first-touch window.

@@ -25,7 +25,7 @@ with sync_playwright() as pw:
    for(const side of [0,1])for(const hz of [30,60,120]){
     const caster=roster.find(p=>p.t===1-side&&!p.keeper),cpu=roster.find(p=>p.t===side&&!p.keeper&&p!==caster);
     Object.assign(cpu,{t:side,keeper:false,x:640+(side===0?40:-40),y:360,z:0,stun:0,action:'run',actionTimer:0,
-     aiLightningThreat:null,aiLightningReaction:0,magicReadCueTimer:0});
+     aiLightningThreat:null,aiLightningReaction:0,magicReadCueTimer:0,magicReadCounterpressTimer:0});
     Object.assign(caster,{t:1-side,x:640+(side===0?-40:40),y:360,
      lightningPending:{remaining:.32,target:cpu}});
     g.players=[caster,cpu];let warning=.32,frames=0;

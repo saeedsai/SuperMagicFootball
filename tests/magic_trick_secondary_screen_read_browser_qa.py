@@ -260,7 +260,7 @@ with sync_playwright() as pw:
   assert len(result['directCounters'])==6,(kind,result)
   for row in result['directCounters']:
    assert row['owner'] is True and row['cooldown']>0 and row['fatigue']>0,(kind,row)
-   assert row['counterpress']==0,(kind,row)
+   assert row['counterpress']==(.42 if row['mode']=='approach' else 0),(kind,row)
    if row['mode']=='approach':
     assert row['hidden'] is False and row['readerCue']>0,(kind,row)
     assert row['nearestCue']==0,(kind,row)

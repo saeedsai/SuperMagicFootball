@@ -524,11 +524,45 @@ test('direct named Magic Trick reads search past the nearest idle marker for a c
    assert.equal(second.magicReadCueTimer||0,sample.countered ? .48 : 0,
     'the closest eligible second defender receives the READ! cue');
    assert.equal(nearest.magicReadCueTimer||0,0,'the nearest idle/turned-away marker is not credited');
-   assert.equal(second.magicReadCounterpressTimer||0,0,'a direct read does not add an automatic counterpress');
+   assert.equal(second.magicReadCounterpressTimer||0,sample.countered?.42:0,
+    'only a successful CPU direct read earns the bounded counterpress');
    assert.equal(game.ball.owner,carrier,'the read never awards automatic possession');
    assert.equal(carrier.magicReadyAt,8,'the caster pays the same cooldown');
    assert.equal(carrier.fatigue,.035,'the caster pays the same fatigue');
   }
+ }
+});
+
+test('direct named Magic Trick reads leave selected-human defenders under direct control',async()=>{
+ const ENGINE=await loadEngine(),field=ENGINE.WORLD.field;
+ for(const team of [0,1]){
+  const game=new ENGINE.GameEngine({halfSeconds:120});
+  game.init({home:0,away:1,humans:2,mode:'quick'});
+  const defending=1-team,dir=team===0?1:-1,x=field.x+field.w*.5,y=field.y+field.h*.5;
+  const carrier=game.player(team,3),nearest=game.player(defending,3),second=game.player(defending,4);
+  for(const other of game.players)if(other!==carrier&&other!==nearest&&other!==second&&!other.keeper){
+   other.down=true;other.stun=1;
+  }
+  Object.assign(carrier,{x,y,z:0,down:false,stun:0,keeper:false,action:'idle',actionTimer:0,
+   dx:dir,dy:0,moveVX:dir*180,moveVY:0,face:dir,firstTouchOutletReadTimer:0,
+   firstTouchControlTimer:0,firstTouchPressure:0,hideBallTimer:0,magicReadyAt:0,fatigue:0});
+  Object.assign(carrier.src,{magicTrick:'hideBall',dribbling:50});
+  Object.assign(nearest,{x:x-dir*25,y,z:0,down:false,stun:0,keeper:false,action:'idle',actionTimer:0,
+   dx:0,dy:0,moveVX:0,moveVY:0,face:-dir});
+  Object.assign(nearest.src,{defence:20});
+  Object.assign(second,{x:x-dir*58,y:y+15,z:0,down:false,stun:0,keeper:false,action:'idle',actionTimer:0,
+   dx:0,dy:0,moveVX:dir*150,moveVY:-30,face:dir});
+  Object.assign(second.src,{defence:95});
+  game.controlled[defending]=second.i;
+  assert.equal(game.inControl(defending),true);
+  Object.assign(game.ball,{owner:carrier,x:x+dir*12,y,z:0,pass:false,passTarget:null,
+   attacker:team,lastTouchTeam:team,shot:null,strike:null,ordinaryShot:false});
+  game.clock=2;
+  assert.equal(game.tryMagicTrick(carrier),true);
+  assert.equal(game.events.at(-1)?.countered,true,JSON.stringify({team,event:game.events.at(-1)}));
+  assert.equal(second.magicReadCueTimer,.48,'the selected human still receives the READ cue');
+  assert.equal(second.magicReadCounterpressTimer||0,0,'the selected human never receives an AI-only timer');
+  assert.equal(game.ball.owner,carrier,'a direct read does not award possession');
  }
 });
 
