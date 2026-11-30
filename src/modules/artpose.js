@@ -145,7 +145,8 @@ const ARTPOSE=(()=>{
   const movementX=Number.isFinite(player.moveVX)?player.moveVX:Number.isFinite(player.vx)?player.vx:0;
   const movementY=Number.isFinite(player.moveVY)?player.moveVY:Number.isFinite(player.vy)?player.vy:0;
   const inputX=Number.isFinite(player.dx)?player.dx:0,inputY=Number.isFinite(player.dy)?player.dy:0;
-  if(Math.hypot(movementX,movementY)>34||Math.hypot(inputX,inputY)>.2)return null;
+  const movementSpeed=Math.hypot(movementX,movementY),inputMagnitude=Math.hypot(inputX,inputY);
+  if(movementSpeed>92||(movementSpeed<=34&&inputMagnitude>.2))return null;
   const height=Number.isFinite(ball.z)?Math.max(0,ball.z):0;
   const currentDx=ball.x-player.x,currentDy=ball.y-height-player.y,currentGap=Math.hypot(currentDx,currentDy);
   if(!Number.isFinite(currentGap)||currentGap<28||currentGap>460)return null;
@@ -156,7 +157,8 @@ const ARTPOSE=(()=>{
   if(!Number.isFinite(gap)||gap<28||gap>460)return null;
   const focus=clamp((460-gap)/300,0,1);if(focus<.04)return null;
   const side=Number(view?.side)<0?-1:1;
-  return {x:clamp(dx*side/gap*1.45*focus,-1.45,1.45),y:clamp(dy/gap*.95*focus,-.95,.95)};
+  const walkBlend=clamp((movementSpeed-34)/58,0,1),movementScale=1-walkBlend*.42;
+  return {x:clamp(dx*side/gap*1.45*focus*movementScale,-1.45,1.45),y:clamp(dy/gap*.95*focus*movementScale,-.95,.95)};
  }
  function receivePose(actionTimer,pressure=0){
   const remaining=clamp((Number(actionTimer)||0)/.29,0,1),danger=clamp(Number(pressure)||0,0,1);

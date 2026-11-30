@@ -6,21 +6,20 @@ Updated: 2026-11-30
 Deliver player-facing football gameplay, counterplay, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 teams / 2,676 players and ordering/ratios, six formations, four actions, compatible saves and offline play.
 
 ## Current checkpoint
-- Candidate 0.12.81.481 — PLAYER-OFFBALL-BALL-GAZE-01: stationary idle existing players glance subtly toward the live ball using a bounded local-facing pupil target and short velocity/height lead. Receive gaze keeps priority; moving/preview/receiving/self-owned/near/distant/invalid cases remain neutral; reduced-flash suppresses the cue. Render-only; no state, physics, save, roster or action changes.
-- .480 Census #46482405262 failed only browser shard 0 in the primary-turn pass-cover fixture; preflight, preview, all four Node shards and browser shards 1–3 passed. .481 moved the support farther from the ball and uses a 64-unit test-only offset; no production threshold changed.
-- First .481 Modular QA #46493667935 and Census preflight #46493667921 failed on one stale existing assertion in `characterart_idle_gaze.test.cjs`, which expected the old `receiveGaze||idleGazePose` source contract. Updated it to the new receive > ball > idle precedence and explicitly checks the reduced-flash renderer gate. No production change in this follow-up; rerun CI on the new exact head.
-- .480 Modular QA #46482405057 passed. .481 exact-head gates remain pending.
+- Candidate 0.12.81.482 — PLAYER-OFFBALL-WALK-BALL-GAZE-01: existing off-ball players now retain a softer, speed-scaled glance toward the live ball while walking/slow-jogging through 92 units/s. Stationary gaze is unchanged; faster locomotion/action poses remain neutral. Receive priority, local-facing lead, reduced-flash gate and render-only state immutability are preserved.
+- .481 Modular QA #46494127475 passed. Exact-head Census #46494127513 was in progress at last inspection: preflight/preview and Node shards 0, 2 and 3 passed; Node shard 1 and Chromium shards 0–3 were still running. No .481 promotion claim.
+- .482 extends the existing ARTPOSE gaze rather than adding new art or save data. Focused Node and actual production-renderer desktop/simulated-touch Chromium regressions cover stationary/walk/brisk/sprint gates, mirrored direction, height, distance, reduced flash and live-state immutability.
 
 ## Next smallest action
-Inspect follow-up .481 Modular QA and exact-head Census. Fix only confirmed failures; verify all four Node and four Chromium shards on the exact dev SHA, including the new desktop/simulated-touch off-ball gaze screenshot QA. Promote only through the existing QA-gated main pipeline after green exact-head results; independently verify main Census, Pages deployment and hosted bytes.
+Inspect .481 Census completion and .482 exact-head Modular QA plus all four Node/four Chromium Census shards. Fix only confirmed failures without weakening acceptance. Promote only a fully green exact dev head through the existing QA-gated main pipeline; independently verify main Census, Pages deployment and hosted bytes.
 
 ## Ownership and exclusions
 Work directly on existing dev; no new branch, force-push, history rewrite, review/security/CI bypass or manual main promotion. Edit only permitted shared files and this checkpoint. Preserve 223 teams, 2,676 players, six formations, exactly four actions, saves, offline/PWA and ten Career/Cup slots. No unapproved concept heroes, copied graphics, roster/stat edits or schema changes. No routine LAN/P2P work absent confirmed regression. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no physical-device or authenticated online-hosting claim.
 
 ## Evidence
-- Parent dev SHA: `71880e3bd9b18413bd63d2e92fd880bdd4e6ee30`; main SHA: `d2e993472304110243ddaf39b751cb444bcbd627`.
-- .480 Modular QA #46482405057: success; Census #46482405262: failure only browser shard 0.
-- .481 first QA: Modular QA #46493667935 failed one stale source-contract assertion; Census #46493667921 preflight failed for same assertion; no Census shards ran. Follow-up fixes the test contract only.
+- Parent dev SHA: `7816560fb445d92d3ad115a30da947993f47b384`; main SHA: `d2e993472304110243ddaf39b751cb444bcbd627`.
+- .481 Modular QA #46494127475: success; Census #46494127513: preflight/preview and Node 0/2/3 passed, Node 1 and Chromium 0–3 pending at last inspection.
+- .482 exact-head CI starts on the new commit; no local Node/Chromium run, promotion or deployment claim.
 - GitHub REST reports `dev.protected=false` and `main.protected=false`; #87 remains open. #86 and #48 remain open.
 
 ## Cleanup
