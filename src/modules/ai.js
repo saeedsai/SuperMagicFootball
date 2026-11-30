@@ -214,7 +214,21 @@ function defensivePassLaneCoveredByPrimary(primary,target,horizonSeconds=.12,rad
  const speed=Math.hypot(vx,vy),scale=speed>220?220/speed:1;
  const horizon=Number.isFinite(horizonSeconds)?Math.max(.08,Math.min(.18,horizonSeconds)):.12;
  const limit=Number.isFinite(radius)?Math.max(24,Math.min(60,radius)):44;
- const projected={x:primary.x+vx*scale*horizon,y:primary.y+vy*scale*horizon};
+ let leadX=vx*scale*horizon,leadY=vy*scale*horizon;
+ const inputX=Number.isFinite(primary.dx)?primary.dx:0;
+ const inputY=Number.isFinite(primary.dy)?primary.dy:0;
+ const inputLength=Math.hypot(inputX,inputY);
+ // Only replace the legacy straight-line read when the complete live 2D
+ // movement/steering state is present. Neutral, slow and legacy states keep
+ // their exact prior projection and therefore cannot lose cover on bad input.
+ if(Number.isFinite(primary.moveVX)&&Number.isFinite(primary.moveVY)&&
+  Number.isFinite(speed)&&speed>=75&&inputLength>=.15){
+  const boundedVX=vx*scale,boundedVY=vy*scale;
+  const turned=carrierTurnAwareVelocity(primary,boundedVX,boundedVY,horizon);
+  leadX=(boundedVX+turned.x)*.5*horizon;
+  leadY=(boundedVY+turned.y)*.5*horizon;
+ }
+ const projected={x:primary.x+leadX,y:primary.y+leadY};
  return Math.hypot(projected.x-target.x,projected.y-target.y)<=limit;
 }
 

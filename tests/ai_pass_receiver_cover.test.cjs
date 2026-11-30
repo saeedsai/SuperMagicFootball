@@ -517,3 +517,27 @@ test('untargeted pass cover rejects stale, slow, backward, lateral, lofted and i
  assert.equal(AI.defensiveUntargetedPassCoverTarget(1,ball,bounds),null);
  assert.equal(AI.defensiveUntargetedPassCoverTarget(0,{...ball,passTarget:'known-receiver'},bounds),null);
 });
+
+
+test('primary pass-lane coverage follows its bounded live turn instead of stale straight-line momentum',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(team),hint=AI.defensivePassReceiverCoverTarget(team,f.ball,f.players,bounds);
+  assert.ok(hint,JSON.stringify({team,hint}));
+  const at=(name,extra)=>player(name,team,hint.x-f.dir*55,hint.y,extra);
+  const turningAway=at('turning-away-'+team,{moveVX:f.dir*100,moveVY:0,dx:0,dy:1,
+   src:{id:'turning-away-'+team,agility:50}});
+  const turningInto=at('turning-into-'+team,{moveVX:f.dir*100,moveVY:0,dx:f.dir,dy:0,
+   src:{id:'turning-into-'+team,agility:50}});
+  const legacy=at('legacy-'+team,{moveVX:f.dir*100,moveVY:0});
+  const slow=at('slow-'+team,{moveVX:f.dir*50,moveVY:0,dx:0,dy:1});
+  assert.equal(AI.defensivePassLaneCoveredByPrimary(turningAway,hint),false,
+   'a primary turning away must not falsely suppress second-defender cover');
+  assert.equal(AI.defensivePassLaneCoveredByPrimary(turningInto,hint),true,
+   'a primary genuinely turning into the lane still prevents duplicate marking');
+  assert.equal(AI.defensivePassLaneCoveredByPrimary(legacy,hint),true,
+   'legacy movement without a complete live steering read keeps the linear baseline');
+  assert.equal(AI.defensivePassLaneCoveredByPrimary(slow,hint),false,
+   'slow movement retains the linear baseline rather than inventing turn acceleration');
+ }
+});

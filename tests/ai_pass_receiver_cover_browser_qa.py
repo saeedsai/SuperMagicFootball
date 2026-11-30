@@ -477,6 +477,51 @@ with sync_playwright() as pw:
    assert math.hypot(row['pass']['primaryTarget']['x']-row['ballX'],
     row['pass']['primaryTarget']['y']-row['ballY'])<80,(kind,'primary defender must keep contesting the live ball',row)
    assert row['pass']['ownerRetained'] and row['baseline']['ownerRetained'],(kind,row)
+
+  primary_turn_result=page.evaluate("""() => {
+   const g=SupermagicFootball.game,rows=[],field={x:150,y:155,w:2260.8,h:1220};
+   for(const defendingTeam of [0,1]){
+    const attackingTeam=1-defendingTeam,dir=attackingTeam===0?1:-1,y=field.y+field.h/2;
+    const receiverX=attackingTeam===0?field.x+field.w*.60:field.x+field.w*.42,ballX=receiverX-dir*180;
+    const run=turnAway=>{
+     g.init({home:0,away:1,mode:'quick',humans:0});
+     const receiver=g.player(attackingTeam,3),primary=g.player(defendingTeam,2),support=g.player(defendingTeam,3);
+     for(const q of g.players)if(q!==receiver&&q!==primary&&q!==support&&!q.keeper){q.down=true;q.stun=1;q.z=0;}
+     Object.assign(receiver,{x:receiverX,y,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+      moveVX:0,moveVY:0,slideTimer:0});
+     Object.assign(primary,{x:ballX+dir*70,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+      moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,
+      aiAssistTarget:null,cd:1});
+     Object.assign(support,{x:ballX+dir*126,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+      moveVX:0,moveVY:0,slideTimer:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,cd:1});
+     Object.assign(g.ball,{owner:null,pass:true,passTeam:attackingTeam,passTarget:receiver.src.id,
+      attacker:attackingTeam,lastTouchTeam:attackingTeam,x:ballX,y,z:8,vx:dir*600,vy:0,vz:40,
+      age:.15,shot:null,strike:null,ordinaryShot:false});
+     g.clock=.2;g.driveAI(support,.016);
+     const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
+     g.driveAI(primary,.016);
+     const primaryTarget=primary.aiTarget?{x:primary.aiTarget.x,y:primary.aiTarget.y}:null;
+     return {supportTarget,primaryTarget,ownerRetained:g.ball.owner===null};
+    };
+    rows.push({defendingTeam,dir,ballX,y,supportStart:{x:ballX+dir*126,y:y+12.6},
+     turningAway:run(true),turningInto:run(false)});
+   }
+   return {rows,teams:SupermagicFootball.teams.length,
+    buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }""")
+  assert primary_turn_result['teams']>=223,(kind,primary_turn_result)
+  assert primary_turn_result['buttons']==4,(kind,primary_turn_result)
+  for row in primary_turn_result['rows']:
+   away=row['turningAway'];into=row['turningInto'];start=row['supportStart']
+   assert away['supportTarget'] is not None and into['supportTarget'] is not None,(kind,row)
+   assert math.hypot(away['supportTarget']['x']-start['x'],
+    away['supportTarget']['y']-start['y'])<45,(kind,'turning-away primary must leave the receiver lane to support',row)
+   assert math.hypot(into['supportTarget']['x']-start['x'],
+    into['supportTarget']['y']-start['y'])>80,(kind,'primary turning into the lane must keep support out of duplicate cover',row)
+   for result in (away,into):
+    assert result['primaryTarget'] is not None and math.hypot(result['primaryTarget']['x']-row['ballX'],
+     result['primaryTarget']['y']-row['y'])<100,(kind,'primary still presses the live ball',row)
+    assert result['ownerRetained'],(kind,row)
   assert not errors,(kind,errors)
   print('PASS',kind,'targeted out-of-play pass fallback, untargeted lane cover, primary ball pressure, four actions and no JavaScript errors',flush=True)
   ctx.close()
