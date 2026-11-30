@@ -115,6 +115,32 @@ test('stunned, downed, knocked-down and high-airborne opponents cannot block an 
  assert.equal(result.interception,Infinity);
 });
 
+
+test('recovering opponents do not falsely close a keeper outlet while active challengers still do',()=>{
+ const states=[
+  {action:'hurt',actionTimer:.2},
+  {action:'shotDown'},
+  {action:'shotGetUp'},
+  {shotImpactKnockdownPending:.2},
+  {shotImpactRiseTimer:.2}
+ ];
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,origin=team===0?0:2400;
+  const keeperPlayer={t:team,x:origin,y:0,keeper:true};
+  const target={x:origin+dir*500,y:0};
+  const active=rival(origin+dir*250,0,{t:1-team});
+  const blocked=helper(keeperPlayer,target,[active],480);
+  assert.equal(blocked.clear,false,'an active defender must still block the outlet for team '+team);
+  for(const state of states){
+   const recovering=rival(origin+dir*250,0,{t:1-team,...state});
+   const result=helper(keeperPlayer,target,[recovering],480);
+   assert.equal(result.clear,true,JSON.stringify({team,state,result}));
+   assert.equal(result.interception,Infinity);
+   assert.equal(result.endpoint,Infinity);
+  }
+ }
+});
+
 test('legacy velocity fields remain supported when move velocity is absent',()=>{
  const result=helper(keeper(),target,[rival(250,115,{vy:-220})],480);
  assert.equal(result.clear,false);

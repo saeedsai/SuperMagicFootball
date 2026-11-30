@@ -265,6 +265,60 @@ with sync_playwright() as pw:
    assert row['rolled'] is True and row['rollTarget']==row['rollExpected'],(kind,row)
    assert row['fallback'] is True and row['fallbackMode']=='long' and row['fallbackEmptySpace'] is True,(kind,row)
    assert row['settlingTimer']>0 and row['readyTimer']==0,(kind,row)
+  recovery_result=page.evaluate("""() => {
+   const g=SupermagicFootball.game,rows=[];
+   for(const side of [0,1]){
+    g.init({home:0,away:9,humans:0,mode:'quick',options:{...g.options,weather:'Clear'}});
+    g.matchState='play';g.cooldown=0;
+    const dir=side===0?1:-1,keeperX=side===0?100:2300,keeperY=600;
+    const keeper=g.player(side,0),outlet=g.player(side,1),marker=g.player(1-side,3);
+    for(const p of g.players){
+     Object.assign(p,{stun:0,down:false,z:0,action:'idle',actionTimer:0,slideTimer:0,
+      moveVX:0,moveVY:0,vx:0,vy:0,shotImpactKnockdownPending:0,
+      shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,firstTouchControlTimer:0});
+     if(p.t===side&&!p.keeper&&p!==outlet)p.down=true;
+     if(p.t!==side&&!p.keeper)p.down=true;
+    }
+    Object.assign(keeper,{x:keeperX,y:keeperY,face:dir,keeper:true,down:false,stun:0,z:0,
+     action:'idle',actionTimer:0,cd:0,keeperHold:0});
+    Object.assign(outlet,{x:keeperX+dir*500,y:keeperY,down:false,stun:0,z:0,
+     action:'idle',actionTimer:0,firstTouchControlTimer:0});
+    Object.assign(marker,{x:keeperX+dir*250,y:keeperY,down:false,stun:0,z:0,
+     action:'idle',actionTimer:0,moveVX:0,moveVY:0});
+    const active=g.keeperPassingLane(keeper,outlet,480);
+    marker.action='hurt';marker.actionTimer=.4;
+    const hurt=g.keeperPassingLane(keeper,outlet,480);
+    marker.action='shotDown';marker.actionTimer=.4;
+    const shotDown=g.keeperPassingLane(keeper,outlet,480);
+    marker.action='shotGetUp';marker.actionTimer=.4;
+    const shotGetUp=g.keeperPassingLane(keeper,outlet,480);
+    marker.action='idle';marker.actionTimer=0;marker.shotImpactKnockdownPending=.4;
+    const pending=g.keeperPassingLane(keeper,outlet,480);
+    marker.shotImpactKnockdownPending=0;marker.shotImpactRiseTimer=.4;
+    const rising=g.keeperPassingLane(keeper,outlet,480);
+    marker.action='hurt';marker.actionTimer=.4;marker.shotImpactRiseTimer=0;
+    g.take(keeper);
+    Object.assign(keeper,{action:'keeperHold',actionTimer:0,keeperHold:1,cd:0});
+    Object.assign(g.ball,{owner:keeper,x:keeper.x,y:keeper.y,z:0,vx:0,vy:0,vz:0,
+     pass:false,shot:null,strike:null,ordinaryShot:false});
+    const events=[];g.onEvent=event=>events.push(event);
+    const distributed=g.distributeKeeper(keeper,'short');
+    const event=events.find(item=>item.type==='keeperDistribution');
+    rows.push({side,active:active.clear,hurt:hurt.clear,shotDown:shotDown.clear,
+     shotGetUp:shotGetUp.clear,pending:pending.clear,rising:rising.clear,
+     distributed,mode:event?.mode,target:event?.target,expected:outlet.src.name});
+   }
+   return {rows,teams:SupermagicFootball.teams.length,
+    actions:document.querySelectorAll('#touchButtons button[data-act]').length};
+  }""")
+  assert recovery_result['teams']>=223,(kind,recovery_result)
+  assert recovery_result['actions']==4,(kind,recovery_result)
+  assert len(recovery_result['rows'])==2,(kind,recovery_result)
+  for row in recovery_result['rows']:
+   assert row['active'] is False,(kind,row)
+   for state in ('hurt','shotDown','shotGetUp','pending','rising'):
+    assert row[state] is True,(kind,row)
+   assert row['distributed'] is True and row['mode']=='short' and row['target']==row['expected'],(kind,row)
   assert result['actions']==4,(kind,result)
   print('PASS',kind,'mirrored safe short/roll, wider-lane ranking, facing/control/settling-aware keeper outlets, Agility turn-aware safety and short/long receiver arrival alignment',flush=True)
   ctx.close()

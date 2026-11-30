@@ -3068,9 +3068,13 @@ function keeperOutletLane(keeper,target,opponents,flightSpeed=480,receiverLeadSe
  };
  let endpoint=Infinity,interception=Infinity,pressure=0;
  for(const opponent of opponents){
+  const recoveryPose=opponent&&(
+   Number(opponent.shotImpactKnockdownPending)>0||Number(opponent.shotImpactRiseTimer)>0||
+   opponent.action==='shotDown'||opponent.action==='shotGetUp'||
+   (opponent.action==='hurt'&&(Number(opponent.actionTimer)||0)>0));
   if(!opponent||opponent.keeper||!Number.isFinite(opponent.x)||!Number.isFinite(opponent.y)||
    Number(opponent.stun)>0||opponent.down||Number(opponent.shotImpactKnockdownTimer)>0||
-   (Number.isFinite(opponent.z)&&opponent.z>20))continue;
+   (Number.isFinite(opponent.z)&&opponent.z>20)||recoveryPose)continue;
   let along=lengthSquared>1e-9?
    clampTo(((opponent.x-keeper.x)*dx+(opponent.y-keeper.y)*dy)/lengthSquared,0,1):0;
   for(let step=0;step<3;step++){
