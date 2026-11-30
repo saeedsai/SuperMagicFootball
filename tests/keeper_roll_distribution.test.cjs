@@ -175,3 +175,17 @@ test('keeper roll uses the same Agility-limited turning receiver lead for lane s
    'the launch must reuse the exact lead that passed lane safety');
  }
 });
+
+test('keeper roll preserves the previous linear fallback when only one receiver movement axis is finite',()=>{
+ const {g,keeper,near,far}=setup();far.stun=.4;
+ Object.assign(near,{moveVX:150,dx:0,dy:1});
+ delete near.moveVY;
+ let safetyTarget=null;
+ g.keeperPassingLane=(p,target)=>{
+  safetyTarget={x:target.x,y:target.y};
+  return {clear:true,endpoint:320,interception:220};
+ };
+ assert.equal(g.rollKeeper(keeper),true);
+ assert.deepEqual(safetyTarget,{x:near.x+21,y:near.y});
+ assert.deepEqual({x:keeper.x+g.free[0].dx,y:keeper.y+g.free[0].dy},safetyTarget);
+});
