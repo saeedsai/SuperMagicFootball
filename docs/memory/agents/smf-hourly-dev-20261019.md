@@ -6,21 +6,21 @@ Updated: 2026-11-30
 Deliver player-facing football gameplay, counterplay, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 teams / 2,676 players and ordering/ratios, six formations, four actions, compatible saves and offline play.
 
 ## Current checkpoint
-- Candidate 0.12.81.484 — KEEPER-CROSS-FIRST-TOUCH-READINESS-01: high- and low-cross claim logic now ignores grounded or airborne challengers still settling a previous touch. An unavailable named receiver falls back to the conservative unassigned-cross envelope; a ready alternate challenger still wins. Existing catch, flight, reach and arrival checks are unchanged.
-- QA-only commit 03b9f725d8e86024a9b741de9c30328f0bf29b90 repairs two confirmed .483 browser fixtures: pass-cover now compares against its live ordinary baseline, and online-account QA no longer waits twice for the same held loading state.
-- Candidate .484 includes mirrored Node and actual-GameEngine desktop/simulated-touch browser regressions for both goal directions and both cross heights.
+- Candidate 0.12.81.485 — KEEPER-ROLL-TURN-AWARE-RECEIVER-LEAD-01: human keeper DRIBBLE rolls now use the shared 140 ms Agility-limited receiver turn projection. The exact lead is reused for lane safety and launch; high-Agility receivers cutting forward receive a more forward pass than low-Agility receivers. Existing readiness, interception, roll physics, saves, rosters and four actions are unchanged.
+- Gate repair commit 3ac5028e50d899246affa3aafba331596295cac5 fixes the .484 pass-cover browser fixture's undefined baselineSupportTarget by returning the already measured coverPoint. This changes test data only.
+- Feature commits: 81cec159436662f0f29934bb33d74add5578758a (engine), c0c4bfb2e6543a439486a131332fa6b747f0b7e3 (Node), c786928a649207b26121c40aff36c9ed72f17b7d (actual-GameEngine browser QA). Release metadata synchronized to .485.
 
 ## Next smallest action
-Verify exact .484 Modular QA and all four Node/four Chromium Full Regression Census shards. Fix only confirmed failures without weakening acceptance. Promote only a fully green exact dev head through the existing QA-gated main pipeline; independently verify main Census, Pages deployment and hosted bytes.
+Run and inspect exact-head Modular QA plus all four Node/four Chromium Full Regression Census shards for .485. Fix only confirmed failures without weakening acceptance. Promote only a fully green exact dev head through the existing QA-gated main pipeline; independently verify main Census, Pages deployment and hosted bytes.
 
 ## Ownership and exclusions
 Use existing dev only; no new branch, force-push, history rewrite, review/security/CI bypass or manual main promotion. Preserve 223 teams, 2,676 players, six formations, four actions, saves, offline/PWA and ten Career/Cup slots. No unapproved concept heroes, copied graphics, roster/stat edits or schema changes. No routine LAN/P2P work absent confirmed regression. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no device/online-hosting claim.
 
-## Evidence
-- Parent candidate .483 SHA: ecc345be4ab6c142f1c7ada42994e67babd89943; QA-only repair commit: 03b9f725d8e86024a9b741de9c30328f0bf29b90; main SHA: d2e993472304110243ddaf39b751cb444bcbd627.
-- .483 Modular QA #46502649776 passed 3,191/3,191 Node tests. Census #46502649802 passed preflight, preview and all four Node shards; browser shards 1/3 passed, browser 0 failed the pass-cover baseline fixture, and browser 2 failed the duplicated online-account loading wait. .483 is not certified.
-- Main Census #46338171839 and Pages deployment #46338163360 are historical .463 evidence only; current main remains .463 and requires fresh independent verification after any future promotion.
-- GitHub REST reports `main.protected=false`; #87 remains open. #86 and #48 remain open.
+## Evidence and blockers
+- Pre-feature dev head: 3ac5028e50d899246affa3aafba331596295cac5; main: d2e993472304110243ddaf39b751cb444bcbd627.
+- Previous .484 Modular QA #46513018209 passed 3,193/3,193 Node tests. Census #46513018223 had a confirmed browser-0 fixture failure at the undefined baselineSupportTarget; repaired on dev by 3ac5028. Other exact .484 shards were not certified as a complete Census.
+- Current .485 exact-head Actions results must be inspected. The available connected GitHub Actions wrapper exposes run jobs by run ID and PR-filtered commit runs, but not the repository-wide REST actions/runs listing; do not claim a complete run-list audit from it.
+- GitHub REST previously reported `main.protected=false`; #87 remains open. #86 and #48 remain open.
 
 ## Cleanup
 Keep this checkpoint below 4 KiB and update only this agent's file.
