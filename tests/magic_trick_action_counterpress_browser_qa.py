@@ -27,8 +27,12 @@ with sync_playwright() as pw:
     {trick:'hideBall',action:'punch'}];
    function attempt(team,entry,human=false,offLane=false){
     delete g.inControl;g.init({home:0,away:1,mode:'quick',humans:0});g.matchState='paused';g.clock=10;g.events=[];
-    const f={x:0,y:0,w:2400,h:1530},dir=team===0?1:-1,x:f.x+f.w/2,y:f.y+f.h/2;
-    const carrier=g.player(team,3),defender=g.player(1-team,3);
+    const f={x:0,y:0,w:2400,h:1530};
+    const dir=team===0 ? 1 : -1;
+    const x=f.x+f.w/2;
+    const y=f.y+f.h/2;
+    const carrier=g.player(team,3);
+    const defender=g.player(1-team,3);
     for(const q of g.players)if(q.t!==team&&q!==defender&&!q.keeper){q.down=true;q.stun=1;}
     Object.assign(carrier,{x,y,z:0,down:false,stun:0,invuln:0,action:'idle',actionTimer:0,
      face:dir,dx:dir,dy:0,moveVX:dir*180,moveVY:0,dribbleHold:1,magicReadyAt:0,
