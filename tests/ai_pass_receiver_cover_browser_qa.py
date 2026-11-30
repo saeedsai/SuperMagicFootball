@@ -391,6 +391,12 @@ with sync_playwright() as pw:
       passTarget:isPass?receiver.src.id:null,attacker:attackingTeam,lastTouchTeam:attackingTeam,
       x:ballX,y,z:8,vx:dir*600,vy:0,vz:40,age:.15,shot:null,strike:null,ordinaryShot:false});
      g.clock=.2;g.driveAI(support,.016);
+     const coverPoint=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
+     if(!coverPoint)throw new Error('live engine did not provide the baseline receiver-cover point');
+     Object.assign(primary,{x:coverPoint.x-dir*55,y:coverPoint.y,moveVX:dir*100,moveVY:0,
+      dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null});
+     support.aiTarget=null;support.aiTimer=0;
+     g.driveAI(support,.016);
      const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
      g.driveAI(primary,.016);
      const primaryTarget=primary.aiTarget?{x:primary.aiTarget.x,y:primary.aiTarget.y}:null;
@@ -489,13 +495,11 @@ with sync_playwright() as pw:
      for(const q of g.players)if(q!==receiver&&q!==primary&&q!==support&&!q.keeper){q.down=true;q.stun=1;q.z=0;}
      Object.assign(receiver,{x:receiverX,y,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:0,moveVY:0,slideTimer:0});
-     // Match the Node regression's projected pass-cover point (140.4 units
-     // down the pass lane): start 55 units behind it. An aligned +dir turn
-     // enters the 44-unit radius; a perpendicular turn leaves the second defender covering.
-     const coverX=ballX+dir*140.4;
-     Object.assign(primary,{x:coverX-dir*55,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
-      moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,
-      aiAssistTarget:null,cd:1});
+     // First let the live engine identify the real receiver-cover point, then
+     // place the primary exactly 55 units behind it. An aligned 120 ms run-up
+     // enters the 44-unit radius; a perpendicular turn remains outside it.
+     Object.assign(primary,{x:ballX-dir*5,y,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+      moveVX:0,moveVY:0,dx:0,dy:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,cd:1});
      // Keep the non-cover fallback visibly separate from the lane point; the
      // default formation home can otherwise overlap this fixture by accident.
      Object.assign(support,{x:ballX+dir*126,y:y+12.6,homeX:ballX-dir*80,homeY:y-100,z:0,down:false,stun:0,action:'idle',actionTimer:0,

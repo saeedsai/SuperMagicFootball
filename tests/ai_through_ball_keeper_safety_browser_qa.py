@@ -65,14 +65,14 @@ with sync_playwright() as pw:
     Object.assign(g.ball,{owner:carrier,x:carrier.x,y:carrier.y,z:0,vx:0,vy:0,vz:0,
      pass:false,passTeam:null,passTarget:null,attacker:team,lastTouchTeam:team,
      shot:null,strike:null,ordinaryShot:false,age:0,canCollect:0});
-    g.matchState='play';g.clock=10;
+    g.matchState='play';g.clock=10;g.events.length=0;
     const originalRandom=Math.random;Math.random=()=>0;
     try{g.driveAI(carrier,1/60);}finally{Math.random=originalRandom;}
     const event=g.events.at(-1)||{};
     rows.push({team,kind,mode:event.mode,target:g.ball.passTarget,expected:runner.src.id,
      returnTarget:carrier.aiGiveAndGoRun?.target||null,passVX:g.ball.vx,passVY:g.ball.vy,
      carrierX:carrier.x,carrierY:carrier.y,runnerX:runner.x,runnerY:runner.y,
-     keeperX:keeper.x,keeperY:keeper.y});
+     keeperX:keeper.x,keeperY:keeper.y,owner:g.ball.owner===carrier});
    }
    const turnRows=[],defenderRows=[];
    for(const team of [0,1])for(const agility of [100,50,1]){
@@ -167,9 +167,11 @@ with sync_playwright() as pw:
   assert result['buttons']==4,(kind,result)
   for row in result['rows']:
    if row['kind']=='settling':
+    assert row['owner'],(kind,'AI must retain possession while its only receiver is still settling',row)
     assert row['target']!=row['expected'],(kind,row)
     assert row['mode'] not in ('throughBall','supportRun','giveAndGoStart'),(kind,row)
    else:
+    assert not row['owner'],(kind,'ready support receiver should receive the CPU pass',row)
     if row['kind']=='weak':
      assert row['mode']=='throughBall',(kind,row)
     else:

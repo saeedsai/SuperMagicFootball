@@ -252,3 +252,40 @@ test('support-run selection waits for a teammate first touch to settle while pre
    'team '+team+' should use the opposite lane when the settling teammate occupies the upper pocket');
  }
 });
+
+test('AI fallback PASS skips first-touch settling receivers but explicit human PASS remains available',async()=>{
+ const {loadAssetsFromNode}=await import('../src/assets.js');
+ await loadAssetsFromNode();
+ const {ENGINE}=await import('../src/modules/engine.js');
+ const makeGame=timer=>{
+  const game=new ENGINE.GameEngine({halfSeconds:120});
+  game.init({home:0,away:1,mode:'quick',humans:0});
+  const carrier=game.player(0,3),runner=game.player(0,4);
+  for(const q of game.players){
+   if(q===carrier||q===runner||q.keeper)continue;
+   Object.assign(q,{down:true,stun:1,z:0});
+  }
+  Object.assign(carrier,{x:1280,y:600,down:false,stun:0,z:0,action:'idle',
+   actionTimer:0,cd:0,aiTimer:0,aiTarget:null,firstTouchControlTimer:0});
+  Object.assign(runner,{x:1400,y:600,down:false,stun:0,z:0,action:'idle',
+   actionTimer:0,slideTimer:0,firstTouchControlTimer:timer});
+  Object.assign(game.ball,{owner:carrier,x:carrier.x,y:carrier.y,z:0,vx:0,vy:0,vz:0,
+   pass:false,passTeam:null,passTarget:null,attacker:0,lastTouchTeam:0,shot:null,strike:null,
+   ordinaryShot:false,age:0,canCollect:0});
+  return {game,carrier,runner};
+ };
+ for(const timer of [.16,NaN,Infinity]){
+  const {game,carrier,runner}=makeGame(timer);
+  assert.equal(game.pass(carrier,false,false,{}),false,'AI must not pass to a settling/invalid receiver timer '+timer);
+  assert.equal(game.ball.owner,carrier);
+  assert.notEqual(game.ball.passTarget,runner.src.id);
+ }
+ const cleared=makeGame(0);
+ assert.equal(cleared.game.pass(cleared.carrier,false,false,{}),true);
+ assert.equal(cleared.game.ball.passTarget,cleared.runner.src.id,
+  'the receiver becomes available immediately when its first-touch timer clears');
+ const manual=makeGame(.16);
+ assert.equal(manual.game.pass(manual.carrier,false,false,{human:true}),true,
+  'a human-directed PASS remains an explicit player choice');
+ assert.equal(manual.game.ball.passTarget,manual.runner.src.id);
+});

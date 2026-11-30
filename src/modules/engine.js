@@ -1186,7 +1186,10 @@ class GameEngine{
  pass(p,long=false,cross=false,opts={}){
   if(this.ball.owner!==p)return false;
   const excludedTargets=Array.isArray(opts.excludeTargets)?opts.excludeTargets:[];
-  const mates=this.players.filter(q=>q.t===p.t&&q!==p&&!q.stun&&!excludedTargets.includes(q)&&(!q.keeper||p.keeper));
+  const receiverFirstTouchClear=q=>q.firstTouchControlTimer==null||
+   (Number.isFinite(Number(q.firstTouchControlTimer))&&Number(q.firstTouchControlTimer)<=0);
+  const mates=this.players.filter(q=>q.t===p.t&&q!==p&&!q.stun&&!excludedTargets.includes(q)&&
+   (!q.keeper||p.keeper)&&(opts.human===true||receiverFirstTouchClear(q)));
   const directed=opts.direction&&Math.hypot(opts.direction.x||0,opts.direction.y||0)>.16;
   const preferred=opts.supportRun===true?opts.preferredTarget:null;
   const preferredPoint=(opts.throughBall===true||opts.cutback===true||opts.goalmouth===true||opts.giveAndGoReturn===true||opts.giveAndGoStart===true)&&opts.preferredPoint&&
