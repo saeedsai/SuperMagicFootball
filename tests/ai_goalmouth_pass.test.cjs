@@ -176,3 +176,21 @@ test('forward momentum overrides stale receiver facing and a sole safe outlet is
    'orientation is a tie-breaker, not a safety rejection');
  }
 });
+
+test('goal-mouth square pass skips a settling receiver and reselects it when the timer clears',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1;
+  const carrier=player('carrier-'+team,team,team===0?620:380,300);
+  const settling=player('settling-'+team,team,carrier.x+dir*210,300,{firstTouchControlTimer:.18});
+  const open=player('open-'+team,team,carrier.x+dir*170,330);
+  const players=[carrier,settling,open];
+  const duringSettle=AI.attackingGoalmouthPass(players,team,carrier,bounds);
+  assert.equal(duringSettle?.runner,open,
+   'a safe ready alternative receives the square pass on team '+team);
+  settling.firstTouchControlTimer=0;
+  const afterSettle=AI.attackingGoalmouthPass(players,team,carrier,bounds);
+  assert.equal(afterSettle?.runner,settling,
+   'the original, more advanced receiver becomes eligible when control settles on team '+team);
+ }
+});

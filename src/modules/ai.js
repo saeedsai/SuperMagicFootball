@@ -1292,8 +1292,11 @@ function attackingGoalmouthPass(players,team,carrier,bounds){
   grounded(p)&&p.action!=='shotDown'&&p.action!=='shotGetUp');
  let best=null;
  for(const runner of players){
+  // A fresh square pass is a new control event; do not choose a teammate still
+  // settling a previous first touch. They become eligible as soon as it clears.
   if(!runner||runner===carrier||runner.t!==team||runner.keeper||runner.aiAssistTarget||
-   !Number.isFinite(runner.x)||!Number.isFinite(runner.y)||!ready(runner))continue;
+   !Number.isFinite(runner.x)||!Number.isFinite(runner.y)||!ready(runner)||
+   !timerClear(runner.firstTouchControlTimer))continue;
   // Keep the square-pass lead short, but bend it toward the receiver's live
   // turn when both movement axes are available. Incomplete legacy motion keeps
   // the exact previous linear projection, and each axis remains capped at 24.
