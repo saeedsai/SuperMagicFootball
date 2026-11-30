@@ -283,7 +283,7 @@ with sync_playwright() as pw:
   assert through_ball['human']['mode'] is None and through_ball['human']['owner'] and through_ball['human']['controlled'],(kind,through_ball)
   print('PASS',kind,'pressured first-touch one-touch through balls use the validated moving-runner pocket on both teams; early and selected-human control fall back',flush=True)
 
-   facing=page.evaluate("""() => {
+  facing=page.evaluate("""() => {
     const g=SupermagicFootball.game,rows=[],field={x:0,y:0,w:2260.8,h:1530};
     for(const defendingTeam of [0,1]){
      g.init({home:0,away:1,mode:'quick',humans:0});
@@ -320,9 +320,9 @@ with sync_playwright() as pw:
     return {rows,teams:SupermagicFootball.teams.length,
      buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
    }""")
-   assert facing['teams']>=223 and facing['buttons']==4,(kind,facing)
-   for row in facing['rows']:
-    assert row['picked']==row['expected'] and row['picked']!=row['backward'] and row['owner'],(kind,row)
-   print('PASS',kind,'first-touch outlet prefers the forward-facing equal-safety receiver on both teams',flush=True)
+  assert facing['teams']>=223 and facing['buttons']==4,(kind,facing)
+  for row in facing['rows']:
+   assert row['picked']==row['expected'] and row['picked']!=row['backward'] and row['owner'],(kind,row)
+  print('PASS',kind,'first-touch outlet prefers the forward-facing equal-safety receiver on both teams',flush=True)
   ctx.close()
  browser.close()
