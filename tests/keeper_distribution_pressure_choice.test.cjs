@@ -70,3 +70,58 @@ for(const team of [0,1]){
   assert.equal(blocked.event.mode,'long');assert.equal(blocked.release.opts.z,36);assert.equal(blocked.release.opts.vz,315);
  });
 }
+
+
+async function loadGameEngine(){
+ const {loadAssetsFromNode}=await import('../src/assets.js');
+ await loadAssetsFromNode();
+ const {ENGINE}=await import('../src/modules/engine.js');
+ return ENGINE;
+}
+function autoReleaseFixture(ENGINE,team,markerState={},keeperHold=.3){
+ const game=new ENGINE.GameEngine({halfSeconds:120});
+ game.init({home:0,away:1,mode:'quick',humans:0});game.matchState='play';game.weather='Clear';
+ const dir=team===0?1:-1,keeper=game.player(team,0),marker=game.player(1-team,3);
+ const keeperX=keeper.x,keeperY=keeper.y;
+ for(const q of game.players){
+  Object.assign(q,{stun:0,down:false,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,vx:0,vy:0,dx:0,dy:0,
+   invuln:0,slideTimer:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
+  if(q.t!==team&&!q.keeper)q.down=true;
+ }
+ Object.assign(keeper,{x:keeperX,y:keeperY,keeper:true,stun:0,down:false,z:0,action:'idle',actionTimer:0,
+  cd:0,keeperHold,aiTimer:1,aiTarget:{x:keeperX,y:keeperY}});
+ Object.assign(marker,{x:keeperX+dir*150,y:keeperY,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+  moveVX:0,moveVY:0,vx:0,vy:0,dx:0,dy:0,invuln:0,slideTimer:0,
+  shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0},markerState);
+ Object.assign(game.ball,{owner:keeper,x:keeperX,y:keeperY,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false});
+ const events=[];game.onEvent=event=>events.push(event);
+ game.driveAI(keeper,.016);
+ return {game,keeper,marker,events};
+}
+test('CPU keeper does not auto-release for downed, shot-recovering or retreating nearby markers',async()=>{
+ const ENGINE=await loadGameEngine();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1;
+  for(const [label,state] of [
+   ['downed',{down:true}],
+   ['shot-down recovery',{action:'shotDown',actionTimer:.4}],
+   ['retreating',{moveVX:dir*300,vx:dir*300,dx:dir}]
+  ]){
+   const f=autoReleaseFixture(ENGINE,team,state,.3);
+   assert.equal(f.events.some(e=>e.type==='keeperDistribution'),false,team+' '+label);
+   assert.equal(f.game.ball.owner,f.keeper,team+' '+label+' keeper retains the catch');
+  }
+ }
+});
+test('CPU keeper still auto-releases for a closing marker and at the maximum hold',async()=>{
+ const ENGINE=await loadGameEngine();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1;
+  const closing=autoReleaseFixture(ENGINE,team,{moveVX:-dir*300,vx:-dir*300,dx:-dir},.3);
+  assert.ok(closing.events.some(e=>e.type==='keeperDistribution'),team+' closing marker must trigger release');
+  assert.notEqual(closing.game.ball.owner,closing.keeper);
+  const maxHold=autoReleaseFixture(ENGINE,team,{down:true},1.34);
+  assert.ok(maxHold.events.some(e=>e.type==='keeperDistribution'),team+' maximum hold must still trigger release');
+  assert.notEqual(maxHold.game.ball.owner,maxHold.keeper);
+ }
+});

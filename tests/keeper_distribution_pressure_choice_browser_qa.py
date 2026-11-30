@@ -59,7 +59,36 @@ with sync_playwright() as pw:
     return {distributed,mode:event?.mode,target:event?.target,toward:toward.src.name,away:away.src.name};
    }
    const momentumRows=[];for(const side of [0,1])momentumRows.push({side,...momentumChoice(side)});
-   return {rows,momentumRows,teams:SupermagicFootball.teams.length,actions:document.querySelectorAll('#touchButtons button[data-act]').length};
+
+   function autoRelease(side,kind,hold=.3){
+    g.init({home:0,away:1,humans:0,mode:'quick',options:{...g.options,weather:'Clear'}});g.matchState='play';g.cooldown=0;
+    const dir=side===0?1:-1,keeper=g.player(side,0),marker=g.player(1-side,3),keeperX=keeper.x,keeperY=keeper.y;
+    for(const p of g.players){
+     Object.assign(p,{stun:0,down:false,z:0,action:'idle',actionTimer:0,moveVX:0,moveVY:0,vx:0,vy:0,dx:0,dy:0,
+      invuln:0,slideTimer:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
+     if(p.t!==side&&!p.keeper)p.down=true;
+    }
+    Object.assign(keeper,{x:keeperX,y:keeperY,keeper:true,stun:0,down:false,z:0,action:'idle',actionTimer:0,
+     cd:0,keeperHold:hold,aiTimer:1,aiTarget:{x:keeperX,y:keeperY}});
+    let state={};
+    if(kind==='down')state={down:true};
+    else if(kind==='recovery')state={action:'shotDown',actionTimer:.4};
+    else if(kind==='retreating')state={moveVX:dir*300,vx:dir*300,dx:dir};
+    else if(kind==='closing')state={moveVX:-dir*300,vx:-dir*300,dx:-dir};
+    else if(kind==='maxHold')state={down:true};
+    Object.assign(marker,{x:keeperX+dir*150,y:keeperY,down:false,stun:0,z:0,action:'idle',actionTimer:0,
+     moveVX:0,moveVY:0,vx:0,vy:0,dx:0,dy:0,invuln:0,slideTimer:0,
+     shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0},state);
+    const events=[];g.onEvent=event=>events.push(event);
+    Object.assign(g.ball,{owner:keeper,x:keeperX,y:keeperY,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null,ordinaryShot:false});
+    g.driveAI(keeper,.016);
+    const event=events.find(item=>item.type==='keeperDistribution');
+    return {distributed:!!event,mode:event?.mode,keeperOwns:g.ball.owner===keeper,hold:keeper.keeperHold};
+   }
+   const autoRows=[];for(const side of [0,1])autoRows.push({side,down:autoRelease(side,'down'),
+    recovery:autoRelease(side,'recovery'),retreating:autoRelease(side,'retreating'),
+    closing:autoRelease(side,'closing'),maxHold:autoRelease(side,'maxHold',1.34)});
+   return {rows,momentumRows,autoRows,teams:SupermagicFootball.teams.length,actions:document.querySelectorAll('#touchButtons button[data-act]').length};
   }""")
   assert not errors,(kind,errors);assert result['teams']>=223,(kind,result);assert result['actions']==4,(kind,result);assert len(result['rows'])==2,(kind,result)
   for row in result['rows']:
@@ -68,5 +97,11 @@ with sync_playwright() as pw:
    blocked=row['blocked'];assert blocked['laneClear'] is False and blocked['distributed'] and blocked['mode']=='long' and blocked['pressured'] is True,(kind,row)
   for row in result['momentumRows']:
    assert row['distributed'] and row['mode']=='short' and row['target']==row['toward'] and row['target']!=row['away'],(kind,row)
-  print('PASS',kind,'mirrored moderate-pressure short outlets, immediate-pressure and blocked-lane clearances',flush=True);ctx.close()
+  assert len(result['autoRows'])==2,(kind,result)
+  for row in result['autoRows']:
+   for key in ('down','recovery','retreating'):
+    assert not row[key]['distributed'] and row[key]['keeperOwns'],(kind,row,key)
+   for key in ('closing','maxHold'):
+    assert row[key]['distributed'] and not row[key]['keeperOwns'],(kind,row,key)
+  print('PASS',kind,'mirrored outlet safety, true immediate-pressure auto-release and maximum-hold fallback',flush=True);ctx.close()
  browser.close()

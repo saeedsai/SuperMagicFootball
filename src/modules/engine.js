@@ -4013,7 +4013,7 @@ const defensiveThirdMan=owner&&owner.t!==t&&!concealed&&pressing?.primary&&press
     pressing.primary,pressing.support,this.inControl(t)?this.controlledPlayer(t):null):null;
   if(p.keeper&&owner===p){
    p.keeperHold=(p.keeperHold||0)+dt;
-   if(p.cd<=0&&(p.keeperHold>=1.35||(p.keeperHold>=.28&&this.players.some(q=>q.t!==p.t&&!q.keeper&&q.stun<=0&&distance(p,q)<210)))){this.distributeKeeper(p);return;}
+   if(p.cd<=0&&(p.keeperHold>=1.35||(p.keeperHold>=.28&&keeperImmediateReleaseThreat(p,this.players,.18)))){this.distributeKeeper(p);return;}
   }else if(p.keeper){p.keeperHold=0;}
   if(!concealed&&!firstTouchControl&&this.driveAiCombo(p,dt,ai))return;
   if(p.aiAssistTarget){
