@@ -51,7 +51,8 @@ test('off-ball ball gaze follows slow walking with a softer offset and yields to
  assert.equal(ARTPOSE.offBallGaze({...player,moveVX:60,dx:1,action:'run'},ball,{side:1}),null,'action poses stay neutral');
  assert.equal(ARTPOSE.offBallGaze({...player,moveVX:60,dx:1,preview:true},ball,{side:1}),null,'previews stay neutral');
  assert.equal(ARTPOSE.offBallGaze({...player,dx:.21},ball,{side:1}),null,'stationary deliberate input keeps the old neutral gate');
- assert.equal(ARTPOSE.offBallGaze({...player,moveVX:60,dx:1},{...ball,owner:player},{side:1}),null,'the carrier does not gaze at its own ball');
+ const carrier={...player,moveVX:60,dx:1};
+ assert.equal(ARTPOSE.offBallGaze(carrier,{...ball,owner:carrier},{side:1}),null,'the carrier does not gaze at its own ball');
  assert.equal(ARTPOSE.offBallGaze({...player,moveVX:60,dx:1},{...ball,x:520},{side:1}),null,'distant balls remain outside the focus envelope');
  const mirrored=ARTPOSE.offBallGaze({...player,moveVX:-60,dx:-1},{...ball,x:-160,vx:-120},{side:-1});
  assert.ok(mirrored&&mirrored.x>0,'left-facing projection preserves positive local-forward gaze');

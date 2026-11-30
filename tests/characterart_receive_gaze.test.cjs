@@ -92,14 +92,16 @@ test('idle off-ball gaze leads ball velocity and tracks projected height within 
   if(gaze){assert.ok(Math.abs(gaze.x)<=1.45);assert.ok(Math.abs(gaze.y)<=.95);}
  }
 });
-test('idle off-ball gaze rejects moving, preview, receiving, self-owned, near, distant and invalid states without mutation',async()=>{
+test('idle off-ball gaze rejects fast movement, preview, receiving, self-owned, near, distant and invalid states without mutation',async()=>{
  const {ARTPOSE}=await artposePromise;
  const idle=player({action:'idle',moveVX:0,moveVY:0,dx:0,dy:0}),incoming=ball({x:220});
  assert.equal(ARTPOSE.offBallGaze(idle,ball({x:120}),{side:1}),null);
  assert.equal(ARTPOSE.offBallGaze(idle,ball({x:561}),{side:1}),null);
  assert.equal(ARTPOSE.offBallGaze({...idle,preview:true},incoming,{side:1}),null);
  assert.equal(ARTPOSE.offBallGaze({...idle,action:'receive'},incoming,{side:1}),null);
- assert.equal(ARTPOSE.offBallGaze({...idle,moveVX:40},incoming,{side:1}),null);
+ const slowWalking=ARTPOSE.offBallGaze({...idle,moveVX:40,dx:1},incoming,{side:1});
+ assert.ok(slowWalking&&slowWalking.x>0,'slow off-ball walking keeps the new speed-scaled ball gaze');
+ assert.equal(ARTPOSE.offBallGaze({...idle,moveVX:93,dx:1},incoming,{side:1}),null,'faster locomotion stays neutral');
  assert.equal(ARTPOSE.offBallGaze({...idle,dx:.3},incoming,{side:1}),null);
  assert.equal(ARTPOSE.offBallGaze(idle,{...incoming,owner:idle},{side:1}),null);
  assert.equal(ARTPOSE.offBallGaze(idle,{...incoming,x:NaN},{side:1}),null);

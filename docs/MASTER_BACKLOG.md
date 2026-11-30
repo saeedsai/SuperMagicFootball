@@ -1,4 +1,10 @@
 
+
+### 2026-11-30 — .482 gaze Node fixture/contract correction
+**Diagnosis:** Modular QA #46496316216 and Census #46496316420 preflight failed 2 of 3,190 Node tests (3,188 passed). The new self-owned-ball test passed the original player as `ball.owner` but called the helper with a spread clone, so object identity correctly did not match. The existing receive-gaze suite still expected all movement above 34 units/s to be neutral, contradicting the new accepted 34–92 walking range.
+**Correction:** Use the same carrier object for the self-owned identity check. Update the older gaze contract to require a positive target at 40 units/s and neutral output above 92. No production code or acceptance threshold changed.
+**Release gate:** The .482 rerun must pass all Node contracts and all four Chromium shards, including the actual-renderer walk-gaze screenshot QA and the corrected pass-cover fixture.
+
 ### 2026-11-30 — .482 inherited primary-turn browser fixture correction
 **Diagnosis:** Full Regression Census #46494127513 on .481 failed only `ai_pass_receiver_cover_browser_qa.py` in browser shard 0; all four Node shards and the other three Chromium shards passed. The turning-away support fixture started 51.2 units from the live fallback target while the test required less than 45; the turning-into case remained more than 80 units away. This is a fixture placement mismatch, not a production pass-cover failure.
 **Correction:** Move only the turning-away/turning-into support fixture 15 units toward its measured fallback point (ball-relative 190→205) in the setup and its matching `supportStart` assertion. Keep both `<45` and `>80` acceptance boundaries and all production code unchanged.
