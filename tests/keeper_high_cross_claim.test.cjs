@@ -60,7 +60,8 @@ test('keeper yields to a clearly closer active receiver or teammate but ignores 
   'a downed opponent must not block the keeper claim');
  for(const patch of [{down:true},{stun:.2},{z:28},{action:'slide',actionTimer:.2},
   {action:'hurt',actionTimer:.2},{slideTimer:.2},{shotImpactKnockdownPending:.2},
-  {shotImpactKnockdownTimer:.2},{shotImpactRiseTimer:.2}]){
+  {shotImpactKnockdownTimer:.2},{shotImpactRiseTimer:.2},{firstTouchControlTimer:.16},
+  {firstTouchControlTimer:NaN}]){
   const receiver={...f.receiver,...patch};
   const point=AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,receiver],f.bounds);
   assert.ok(point,'unavailable intended receiver must fall back to the conservative unassigned-cross read: '+Object.keys(patch).join(','));
@@ -72,6 +73,34 @@ test('keeper yields to a clearly closer active receiver or teammate but ignores 
  const liveChallenger=player('live-alternate-challenger',1,f.target.x,f.target.y);
  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,unavailableReceiver,liveChallenger],f.bounds),null,
   'a different active attacker still wins the landing race');
+});
+
+test('high-cross claim ignores settling receivers and grounded or airborne challengers on both sides',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(ENGINE,team);
+  const settlingReceiver={...f.receiver,firstTouchControlTimer:.16};
+  assert.ok(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver],f.bounds),
+   'a named receiver still settling the previous touch cannot suppress the conservative claim');
+  const invalidReceiver={...f.receiver,firstTouchControlTimer:NaN};
+  assert.ok(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,invalidReceiver],f.bounds),
+   'an invalid first-touch timer is not proof of an available receiver');
+  const settlingGround=player('settling-ground-'+team,1-team,f.target.x,f.target.y,{firstTouchControlTimer:.16});
+  assert.ok(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver,settlingGround],f.bounds),
+   'a grounded alternative still settling cannot win the arrival race');
+  const readyGround={...settlingGround,firstTouchControlTimer:0};
+  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver,readyGround],f.bounds),null,
+   'a ready alternative at the landing point still wins');
+  const flight=(f.ball.vz+Math.sqrt(f.ball.vz*f.ball.vz+1000*f.ball.z))/500;
+  const horizon=Math.min(.22,flight),ballX=f.ball.x+f.ball.vx*horizon,ballY=f.ball.y+f.ball.vy*horizon;
+  const settlingJumper=player('settling-jumper-'+team,1-team,ballX+38,ballY,
+   {z:55,vz:0,jumpCount:1,action:'jump',firstTouchControlTimer:.16});
+  assert.ok(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver,settlingJumper],f.bounds),
+   'an airborne player still settling cannot win the cross');
+  const readyJumper={...settlingJumper,firstTouchControlTimer:0};
+  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver,readyJumper],f.bounds),null,
+   'a ready airborne jumper in the cross path still wins');
+ }
 });
 
 test('keeper ignores outfielders in shot-impact knockdown and get-up recovery when judging high-cross arrival',async()=>{

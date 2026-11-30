@@ -67,7 +67,7 @@ test('keeper uses conservative low-cross claim when the intended receiver is una
   const f=fixture(ENGINE,team);
   for(const patch of [{down:true,stun:1,action:'shotDown'},{stun:.2},{action:'hurt',actionTimer:.2},
    {slideTimer:.2},{shotImpactKnockdownPending:.2},{shotImpactKnockdownTimer:.2},
-   {shotImpactRiseTimer:.2},{z:28}]){
+   {shotImpactRiseTimer:.2},{z:28},{firstTouchControlTimer:.16},{firstTouchControlTimer:NaN}]){
    const receiver={...f.receiver,...patch};
    const point=AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,receiver],f.bounds);
    assert.ok(point,JSON.stringify({team,patch,point}));
@@ -81,6 +81,25 @@ test('keeper uses conservative low-cross claim when the intended receiver is una
    'another active attacker still wins the arrival race');
  }
 });
+test('low-cross claim ignores settling receivers and challengers on both sides',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(ENGINE,team);
+  const settlingReceiver={...f.receiver,firstTouchControlTimer:.16};
+  const point=AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver],f.bounds);
+  assert.ok(point,'a named receiver still settling the previous touch cannot suppress the conservative claim');
+  const invalidReceiver={...f.receiver,firstTouchControlTimer:NaN};
+  assert.ok(AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,invalidReceiver],f.bounds),
+   'an invalid first-touch timer is not proof of an available receiver');
+  const settlingChallenger=player('settling-low-challenger-'+team,1-team,f.target.x,f.target.y,{firstTouchControlTimer:.16});
+  assert.ok(AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver,settlingChallenger],f.bounds),
+   'an alternative challenger still settling cannot win the arrival race');
+  const readyChallenger={...settlingChallenger,firstTouchControlTimer:0};
+  assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,settlingReceiver,readyChallenger],f.bounds),null,
+   'a ready alternative at the intercept still wins');
+ }
+});
+
 test('low-cross claim follows a live Agility turn into the goal-side arrival lane',async()=>{
  const {AI,ENGINE}=await loadModules();
  for(const team of [0,1]){

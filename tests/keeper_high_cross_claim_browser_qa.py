@@ -258,22 +258,25 @@ with sync_playwright() as pw:
    }
    const unavailableTargetRows=[];
    for(const team of [0,1]){
-    const dir=team===0?1:-1,ownGoalX=dir===1?bounds.xMin:bounds.xMax,goalY=765;
-    const target={x:ownGoalX+dir*190,y:goalY+78};
-    g.init({home:0,away:1,mode:'quick',humans:0});g.weather='Clear';
-    const keeper=g.player(team,0),receiver=g.player(1-team,3);
-    for(const q of g.players)if(q!==keeper&&q!==receiver&&!q.keeper){q.down=true;q.stun=1;q.action='shotDown';}
-    Object.assign(keeper,{x:ownGoalX+dir*40,y:goalY,z:0,stun:0,down:false,action:'idle',
-     actionTimer:0,diveCooldown:0,aiTimer:0,aiTarget:null,moveVX:0,moveVY:0,
-     aiKeeperClaimTargetActive:false,aiParryReboundTarget:false,keeperHold:0});
-    Object.assign(receiver,{x:target.x+dir*155,y:target.y+10,z:0,stun:1,down:true,
-     action:'shotDown',actionTimer:.2,slideTimer:0,moveVX:0,moveVY:0});
-    Object.assign(g.ball,{owner:null,attacker:1-team,lastTouchTeam:1-team,passTeam:1-team,pass:true,
-     passTarget:receiver.src.id,x:target.x+dir*118,y:target.y-30,z:90,
-     vx:-dir*190,vy:48,vz:10,age:.15,canCollect:0,shot:null,strike:null,ordinaryShot:false});
-    g.clock=.2;g.driveAI(keeper,.016);
-    unavailableTargetRows.push({team,dir,claimActive:keeper.aiKeeperClaimTargetActive===true,
-     target:keeper.aiTarget?{x:keeper.aiTarget.x,y:keeper.aiTarget.y}:null,expected:target});
+    for(const state of ['down','settling']){
+     const dir=team===0?1:-1,ownGoalX=dir===1?bounds.xMin:bounds.xMax,goalY=765;
+     const target={x:ownGoalX+dir*190,y:goalY+78};
+     g.init({home:0,away:1,mode:'quick',humans:0});g.weather='Clear';
+     const keeper=g.player(team,0),receiver=g.player(1-team,3),down=state==='down';
+     for(const q of g.players)if(q!==keeper&&q!==receiver&&!q.keeper){q.down=true;q.stun=1;q.action='shotDown';}
+     Object.assign(keeper,{x:ownGoalX+dir*40,y:goalY,z:0,stun:0,down:false,action:'idle',
+      actionTimer:0,diveCooldown:0,aiTimer:0,aiTarget:null,moveVX:0,moveVY:0,
+      aiKeeperClaimTargetActive:false,aiParryReboundTarget:false,keeperHold:0});
+     Object.assign(receiver,{x:target.x+dir*155,y:target.y+10,z:0,stun:down?1:0,down,
+      action:down?'shotDown':'idle',actionTimer:down ? 0.2 : 0,slideTimer:0,moveVX:0,moveVY:0,
+      firstTouchControlTimer:state==='settling' ? 0.16 : 0});
+     Object.assign(g.ball,{owner:null,attacker:1-team,lastTouchTeam:1-team,passTeam:1-team,pass:true,
+      passTarget:receiver.src.id,x:target.x+dir*118,y:target.y-30,z:90,
+      vx:-dir*190,vy:48,vz:10,age:.15,canCollect:0,shot:null,strike:null,ordinaryShot:false});
+     g.clock=.2;g.driveAI(keeper,.016);
+     unavailableTargetRows.push({team,state,dir,claimActive:keeper.aiKeeperClaimTargetActive===true,
+      target:keeper.aiTarget?{x:keeper.aiTarget.x,y:keeper.aiTarget.y}:null,expected:target});
+    }
    }
    return {rows,aerialRows,arrivalRows,turnRows,profileRows,recoveryRows,keeperTurnRows,untargetedRows,unavailableTargetRows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
     teams:SupermagicFootball.teams.length};
@@ -312,7 +315,7 @@ with sync_playwright() as pw:
    assert row['claimActive'] is True,(kind,row)
    assert row['target'] is not None and abs(row['target']['x']-row['expected']['x'])<2 and abs(row['target']['y']-row['expected']['y'])<2,(kind,row)
    assert row['dir']*row['moveVX']>0,(kind,row)
-  assert len(result['unavailableTargetRows'])==2,(kind,result['unavailableTargetRows'])
+  assert len(result['unavailableTargetRows'])==4,(kind,result['unavailableTargetRows'])
   for row in result['unavailableTargetRows']:
    assert row['claimActive'] is True and row['target'] is not None,(kind,row)
    assert abs(row['target']['x']-row['expected']['x'])<2 and abs(row['target']['y']-row['expected']['y'])<2,(kind,row)
