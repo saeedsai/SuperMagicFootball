@@ -400,7 +400,7 @@ with sync_playwright() as pw:
      const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
      g.driveAI(primary,.016);
      const primaryTarget=primary.aiTarget?{x:primary.aiTarget.x,y:primary.aiTarget.y}:null;
-     return {supportTarget,baselineSupportTarget,primaryTarget,ownerRetained:g.ball.owner===null};
+     return {supportTarget,baselineSupportTarget:coverPoint,primaryTarget,ownerRetained:g.ball.owner===null};
     };
     rows.push({defendingTeam,ballX,y,pass:run(true),baseline:run(false)});
    }
