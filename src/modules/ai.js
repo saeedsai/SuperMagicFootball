@@ -771,7 +771,7 @@ function attackingSupportRun(players,team,carrier,humanControlled=null,bounds=nu
   !((p.action==='slide'||p.action==='hurt')&&(Number(p.actionTimer)||0)>0)&&
   p.action!=='shotDown'&&p.action!=='shotGetUp';
  const allies=players.filter(p=>active(p)&&p.t===team&&p!==carrier&&!p.keeper);
- const candidates=allies.filter(p=>p!==humanControlled&&!p.aiAssistTarget&&!p.aiGiveAndGoRun);
+ const candidates=allies.filter(p=>timerClear(p.firstTouchControlTimer)&&p!==humanControlled&&!p.aiAssistTarget&&!p.aiGiveAndGoRun);
  if(!candidates.length)return null;
  const defenders=players.filter(p=>active(p)&&p.t===1-team&&!p.keeper);
  const dir=team===0?1:-1;

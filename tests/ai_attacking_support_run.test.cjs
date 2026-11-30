@@ -227,3 +227,28 @@ test('support-run eligibility skips lingering recovery poses after stun clears',
   }
  }
 });
+
+
+test('support-run selection waits for a teammate first touch to settle while preserving occupied-lane crowding',async()=>{
+ const AI=await loadAI();
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrier=player('carrier',team,team===0?400:600,300);
+  const settling=player('settling',team,carrier.x+dir*50,300,{face:dir,firstTouchControlTimer:.18});
+  const ready=player('ready',team,carrier.x+dir*80,300,{face:dir,firstTouchControlTimer:0});
+  const result=AI.attackingSupportRun([carrier,settling,ready],team,carrier,null,bounds);
+  assert.equal(result?.runner,ready,'team '+team+' must choose the ready teammate rather than a settling first touch');
+  assert.equal(AI.attackingSupportRun([carrier,settling],team,carrier,null,bounds),null,
+   'team '+team+' must not manufacture a support runner while the only teammate is settling');
+  const laneMate=player('settling-lane-mate',team,carrier.x+dir*160,188,{
+   firstTouchControlTimer:.18,aiAssistTarget:{expires:5}
+  });
+  const withSettlingSpace=AI.attackingSupportRun([carrier,ready,laneMate],team,carrier,null,bounds);
+  laneMate.firstTouchControlTimer=0;
+  const withReadySpace=AI.attackingSupportRun([carrier,ready,laneMate],team,carrier,null,bounds);
+  assert.deepEqual(withSettlingSpace,withReadySpace,
+   'team '+team+' must still respect the physical space occupied by a settling teammate');
+  assert.equal(withSettlingSpace?.runner,ready);
+  assert.equal(withSettlingSpace?.target.y,412,
+   'team '+team+' should use the opposite lane when the settling teammate occupies the upper pocket');
+ }
+});

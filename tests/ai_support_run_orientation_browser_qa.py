@@ -28,7 +28,7 @@ with sync_playwright() as pw:
         page.add_script_tag(content=js,type='module')
         page.wait_for_function('!!window.SupermagicFootball?.game')
         result=page.evaluate("""() => {
-            const game=SupermagicFootball.game,rows=[];
+            const game=SupermagicFootball.game,rows=[],firstTouchRows=[];
             for(const team of [0,1]){
                 game.init({home:0,away:1,mode:'quick',humans:0});
                 const dir=team===0?1:-1,carrier=game.player(team,3),
@@ -137,7 +137,36 @@ with sync_playwright() as pw:
                     {vx:0,vy:220,dx:0,dy:-1,agility:80}
                 ],0,true),expectedY:765+112,case:'blocked-upper'});
             }
-            return {rows,turnRows,momentumRows,buttons:document.querySelectorAll(
+            for(const team of [0,1]){
+                game.init({home:0,away:1,mode:'quick',humans:0});
+                const dir=team===0?1:-1,carrier=game.player(team,3),
+                    settling=game.player(team,4),ready=game.player(team,5);
+                const x=1280.4,y=765,active=[carrier,settling,ready],
+                    settlingSentinel={x:x-dir*240,y:y+220},
+                    readySentinel={x:x-dir*240,y:y+220};
+                for(const p of game.players)if(!active.includes(p)){
+                    Object.assign(p,{down:true,stun:1.1,invuln:1.1,z:0,action:'idle',actionTimer:0});
+                }
+                Object.assign(carrier,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0,
+                    face:dir,dx:0,dy:0,moveVX:0,moveVY:0,homeX:x,homeY:y});
+                Object.assign(settling,{x:x+dir*50,y,down:false,stun:0,invuln:0,z:0,
+                    action:'idle',actionTimer:0,slideTimer:0,firstTouchControlTimer:.18,
+                    face:dir,dx:0,dy:0,moveVX:0,moveVY:0,homeX:x+dir*50,homeY:y,
+                    aiAssistTarget:null,aiGiveAndGoRun:null,aiFirstTouchTarget:null,
+                    aiTimer:1,aiTarget:{...settlingSentinel},comboCooldown:10,magicReadyAt:10,trickCd:10});
+                Object.assign(ready,{x:x+dir*80,y,down:false,stun:0,invuln:0,z:0,
+                    action:'idle',actionTimer:0,slideTimer:0,firstTouchControlTimer:0,
+                    face:dir,dx:0,dy:0,moveVX:0,moveVY:0,homeX:x+dir*80,homeY:y,
+                    aiAssistTarget:null,aiGiveAndGoRun:null,aiFirstTouchTarget:null,
+                    aiTimer:1,aiTarget:{...readySentinel},comboCooldown:10,magicReadyAt:10,trickCd:10});
+                Object.assign(game.ball,{owner:carrier,x,y,z:0,vx:0,vy:0,vz:0,pass:false,
+                    passTarget:null,shot:null,strike:null,ordinaryShot:false});
+                game.clock=5;game.matchState='play';
+                game.driveAI(ready,1/60);
+                firstTouchRows.push({team,dir,carrier:{x,y},settlingTarget:settling.aiTarget,
+                    settlingSentinel,readyTarget:ready.aiTarget,readySentinel});
+            }
+            return {rows,turnRows,momentumRows,firstTouchRows,buttons:document.querySelectorAll(
                 '#touchButtons button[data-act="pass"],#touchButtons button[data-act="shoot"],'+
                 '#touchButtons button[data-act="dribble"],#touchButtons button[data-act="jump"]').length};
         }""")
@@ -155,6 +184,13 @@ with sync_playwright() as pw:
             target=row['target']
             assert target and abs(target['y']-row['expectedY'])<1e-6,(kind,row)
             assert abs(target['x']-(row['carrier']['x']+row['dir']*160))<1e-6,(kind,row)
+        assert len(result['firstTouchRows'])==2,(kind,result)
+        for row in result['firstTouchRows']:
+            assert row['settlingTarget']==row['settlingSentinel'],(kind,'settling receiver must not be assigned the support run',row)
+            target=row['readyTarget']
+            assert target and target!=row['readySentinel'],(kind,'ready teammate should receive the support run',row)
+            assert abs(target['x']-(row['carrier']['x']+row['dir']*160))<1e-6,(kind,row)
+            assert abs(target['y']-(row['carrier']['y']-112))<1e-6,(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'goal-facing, Agility-aware and momentum-aware support lanes in both directions; four actions unchanged',flush=True)
         ctx.close()

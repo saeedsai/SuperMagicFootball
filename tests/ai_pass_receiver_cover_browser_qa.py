@@ -496,7 +496,9 @@ with sync_playwright() as pw:
      Object.assign(primary,{x:coverX-dir*55,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,
       aiAssistTarget:null,cd:1});
-     Object.assign(support,{x:ballX+dir*126,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+     // Keep the non-cover fallback visibly separate from the lane point; the
+     // default formation home can otherwise overlap this fixture by accident.
+     Object.assign(support,{x:ballX+dir*126,y:y+12.6,homeX:ballX-dir*80,homeY:y-100,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:0,moveVY:0,slideTimer:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,cd:1});
      Object.assign(g.ball,{owner:null,pass:true,passTeam:attackingTeam,passTarget:receiver.src.id,
       attacker:attackingTeam,lastTouchTeam:attackingTeam,x:ballX,y,z:8,vx:dir*600,vy:0,vz:40,
