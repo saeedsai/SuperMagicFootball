@@ -198,3 +198,32 @@ test('support-run momentum preserves the exact previous ordering for neutral, in
   }
  }
 });
+
+ 
+test('support-run eligibility skips lingering recovery poses after stun clears',async()=>{
+ const AI=await loadAI();
+ const states=[
+  {action:'hurt',actionTimer:.25},
+  {action:'slide',actionTimer:.25},
+  {action:'shotDown',actionTimer:0},
+  {action:'shotGetUp',actionTimer:0}
+ ];
+ for(const team of [0,1]){
+  const dir=team===0?1:-1,carrier=player('carrier',team,team===0?400:600,300);
+  for(const [index,state] of states.entries()){
+   const recovering=player('recovering-'+index,team,carrier.x+dir*50,300,{...state,stun:0,slideTimer:0});
+   const ready=player('ready-'+index,team,carrier.x+dir*80,300);
+   const result=AI.attackingSupportRun([carrier,recovering,ready],team,carrier,null,bounds);
+   assert.equal(result?.runner,ready,'team '+team+' must skip recovery pose '+state.action);
+  }
+  const runner=player('runner',team,carrier.x+dir*50,300);
+  const baseline=AI.attackingSupportRun([carrier,runner],team,carrier,null,bounds);
+  for(const [index,state] of states.entries()){
+   const marker=player('recovering-marker-'+index,1-team,carrier.x+dir*80,188,
+    {...state,stun:0,slideTimer:0});
+   const withRecovery=AI.attackingSupportRun([carrier,runner,marker],team,carrier,null,bounds);
+   assert.deepEqual(withRecovery,baseline,
+    'a recovering defender must not falsely block a support lane for team '+team+' ('+state.action+')');
+  }
+ }
+});

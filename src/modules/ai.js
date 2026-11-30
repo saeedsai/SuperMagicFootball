@@ -758,7 +758,9 @@ function attackingSupportRun(players,team,carrier,humanControlled=null,bounds=nu
  const grounded=p=>p.z==null||(Number.isFinite(Number(p.z))&&Number(p.z)<=18);
  const active=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&!p.down&&
   timerClear(p.stun)&&timerClear(p.slideTimer)&&timerClear(p.shotImpactKnockdownPending)&&
-  timerClear(p.shotImpactKnockdownTimer)&&timerClear(p.shotImpactRiseTimer)&&grounded(p);
+  timerClear(p.shotImpactKnockdownTimer)&&timerClear(p.shotImpactRiseTimer)&&grounded(p)&&
+  !((p.action==='slide'||p.action==='hurt')&&(Number(p.actionTimer)||0)>0)&&
+  p.action!=='shotDown'&&p.action!=='shotGetUp';
  const allies=players.filter(p=>active(p)&&p.t===team&&p!==carrier&&!p.keeper);
  const candidates=allies.filter(p=>p!==humanControlled&&!p.aiAssistTarget&&!p.aiGiveAndGoRun);
  if(!candidates.length)return null;
