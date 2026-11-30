@@ -83,9 +83,29 @@ with sync_playwright() as pw:
     backupCases.push({side,fps,frames,z,cueTimer:backup.magicReadCueTimer,counterpressTimer:backup.magicReadCounterpressTimer,
      targetWasMarked:true,countered:event.countered});
    }
-   return {cases,backupCases,actionButtons:document.querySelectorAll('#touchButtons button[data-act]').length};
+   const humanActionCases=[];
+   for(const side of [0,1])for(const action of ['jump','slide']){
+    g.init({home:0,away:9,humans:2,mode:'quick'});g.matchState='paused';
+    const caster=g.players.find(v=>v.t===side&&!v.keeper),target=g.players.find(v=>v.t===1-side&&v.i===3&&!v.keeper);
+    if(!caster||!target)throw Error('Missing selected-human Lightning counter participants');
+    for(const other of g.players)if(other.t===target.t&&other!==target&&!other.keeper){other.x=1000;other.y=1000;other.z=0;}
+    const dir=side===0?1:-1;
+    Object.assign(caster,{x:640,y:360,dx:dir,dy:0,face:dir,z:0,stun:0,fatigue:0,magicReadyAt:0,lightningPending:null});
+    caster.src={...caster.src,role:'FW',magicTrick:'lightning',statsVerified:true,dribbling:85};
+    Object.assign(target,{x:640+dir*50,y:360,z:action==='jump'?48:0,stun:0,down:false,invuln:0,action,actionTimer:.3,
+     face:-dir,dx:-dir,dy:0,moveVX:-dir*120,moveVY:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
+     magicReadCueTimer:0,magicReadCounterpressTimer:0});
+    Object.assign(target.src,{defence:20});g.controlled[1-side]=target.i;g.ball.owner=caster;g.ball.x=caster.x;g.ball.y=caster.y;g.ball.z=0;g.clock=4;
+    if(!g.tryMagicTrick(caster)||caster.lightningPending?.target!==target||caster.lightningPending?.backup)throw Error('Lightning did not retain the already-countering selected human '+JSON.stringify({side,action}));
+    caster.lightningPending.remaining=0;g.resolveLightningTrick(caster);const event=g.events.at(-1);
+    if(event?.countered!==true||target.magicReadCueTimer<.48||(Number(target.magicReadCounterpressTimer)||0)>0||g.ball.owner!==caster)throw Error('Selected-human Lightning '+action+' counter cue failed '+JSON.stringify({side,action,event,cue:target.magicReadCueTimer,timer:target.magicReadCounterpressTimer}));
+    humanActionCases.push({side,action,cue:target.magicReadCueTimer,counterpress:target.magicReadCounterpressTimer,countered:event.countered});
+   }
+   return {cases,backupCases,humanActionCases,actionButtons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')
-  assert len(result['cases'])==6 and len(result['backupCases'])==6,(label,result)
+  assert len(result['cases'])==6 and len(result['backupCases'])==6 and len(result['humanActionCases'])==4,(label,result)
+  for case in result['humanActionCases']:
+   assert case['countered'] is True and case['cue']>=.48 and case['counterpress']==0,(label,'selected-human Lightning action counter cue',case)
   for case in result['cases']:
    assert case['distance']<95,(label,'Lightning warning fixture must stay inside the real cast radius',case)
    assert case['action']=='jump' and case['warning']>0,(label,'CPU failed to start its timely Lightning evasion',case)

@@ -195,10 +195,30 @@ test('Lightning counter resolution gives a CPU JUMP counter a bounded press foll
  assert.equal(resolve.call(state.game,state.caster),false);
  assert.equal(state.game.events.at(-1)?.countered,true);
  assert.equal(state.target.magicReadCounterpressTimer,.42);
+ assert.equal(state.target.magicReadCueTimer,.48,'the resolved CPU JUMP counter receives the READ cue');
  assert.equal(updateCounterpress.call(state.game,state.target,.12),true);
  assert.ok(Math.abs(state.target.magicReadCounterpressTimer-.30)<1e-9);
  assert.equal(updateCounterpress.call(state.game,state.target,.31),false);
  assert.equal(state.target.magicReadCounterpressTimer,0);
+});
+
+test('Lightning grounded SHOOT-slide counters show READ cue for CPU, selected-human and CPU backup responders',()=>{
+ const cpu=lightningResolutionState({targetAction:'slide'});
+ assert.equal(resolve.call(cpu.game,cpu.caster),false);
+ assert.equal(cpu.game.events.at(-1)?.countered,true);
+ assert.equal(cpu.target.magicReadCueTimer,.48);
+ assert.equal(cpu.target.magicReadCounterpressTimer,.42);
+ const human=lightningResolutionState({targetAction:'slide',targetSelected:true});
+ assert.equal(resolve.call(human.game,human.caster),false);
+ assert.equal(human.game.events.at(-1)?.countered,true);
+ assert.equal(human.target.magicReadCueTimer,.48);
+ assert.equal(human.target.magicReadCounterpressTimer,0,'selected human retains direct control');
+ const backup=lightningResolutionState({targetAction:'idle',targetSelected:true,backupAction:'slide'});
+ assert.equal(resolve.call(backup.game,backup.caster),false);
+ assert.equal(backup.game.events.at(-1)?.countered,true);
+ assert.equal(backup.target.magicReadCueTimer,0,'non-countering selected marker receives no cue');
+ assert.equal(backup.backup.magicReadCueTimer,.48,'the active CPU backup slide receives the cue');
+ assert.equal(backup.backup.magicReadCounterpressTimer,.42);
 });
 
 test('Lightning grounded reads and selected-human CPU backup assign follow-through to the actual CPU counter',()=>{
@@ -213,6 +233,7 @@ test('Lightning grounded reads and selected-human CPU backup assign follow-throu
  assert.equal(backup.game.events.at(-1)?.countered,true);
  assert.equal(backup.target.magicReadCounterpressTimer,0,'selected human keeps direct control');
  assert.equal(backup.backup.magicReadCounterpressTimer,.42,'CPU backup that actually countered receives follow-through');
+ assert.equal(backup.backup.magicReadCueTimer,.48,'CPU backup JUMP receives the READ cue');
 });
 
 test('Lightning misses and selected-human counters do not grant CPU counterpress',()=>{
@@ -220,9 +241,11 @@ test('Lightning misses and selected-human counters do not grant CPU counterpress
  assert.equal(resolve.call(miss.game,miss.caster),true);
  assert.equal(miss.game.events.at(-1)?.hit,true);
  assert.equal(miss.target.magicReadCounterpressTimer,0);
+ assert.equal(miss.target.magicReadCueTimer,0,'a Lightning hit must not show a counter cue');
 
  const human=lightningResolutionState({targetAction:'jump',targetSelected:true});
  assert.equal(resolve.call(human.game,human.caster),false);
  assert.equal(human.game.events.at(-1)?.countered,true);
  assert.equal(human.target.magicReadCounterpressTimer,0,'selected human is not given an AI-only timer');
+ assert.equal(human.target.magicReadCueTimer,.48,'selected-human JUMP counter still receives player feedback');
 });
