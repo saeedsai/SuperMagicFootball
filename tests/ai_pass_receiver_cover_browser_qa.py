@@ -400,7 +400,7 @@ with sync_playwright() as pw:
      const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
      g.driveAI(primary,.016);
      const primaryTarget=primary.aiTarget?{x:primary.aiTarget.x,y:primary.aiTarget.y}:null;
-     return {supportTarget,primaryTarget,ownerRetained:g.ball.owner===null};
+     return {supportTarget,baselineSupportTarget,primaryTarget,ownerRetained:g.ball.owner===null};
     };
     rows.push({defendingTeam,ballX,y,pass:run(true),baseline:run(false)});
    }
@@ -530,11 +530,15 @@ with sync_playwright() as pw:
   assert primary_turn_result['buttons']==4,(kind,primary_turn_result)
   for row in primary_turn_result['rows']:
    away=row['turningAway'];into=row['turningInto'];start=row['supportStart']
+   baseline=away['baselineSupportTarget']
+   assert baseline is not None and into['baselineSupportTarget'] is not None,(kind,row)
+   assert math.hypot(baseline['x']-into['baselineSupportTarget']['x'],
+    baseline['y']-into['baselineSupportTarget']['y'])<1,(kind,'both primary-turn cases must share the same live baseline',row)
    assert away['supportTarget'] is not None and into['supportTarget'] is not None,(kind,row)
-   assert math.hypot(away['supportTarget']['x']-start['x'],
-    away['supportTarget']['y']-start['y'])<45,(kind,'turning-away primary must leave the receiver lane to support',row)
-   assert math.hypot(into['supportTarget']['x']-start['x'],
-    into['supportTarget']['y']-start['y'])>80,(kind,'primary turning into the lane must keep support out of duplicate cover',row)
+   assert math.hypot(away['supportTarget']['x']-baseline['x'],
+    away['supportTarget']['y']-baseline['y'])<1,(kind,'turning-away primary must preserve ordinary support shape',row)
+   assert math.hypot(into['supportTarget']['x']-baseline['x'],
+    into['supportTarget']['y']-baseline['y'])>80,(kind,'primary turning into the lane must keep support out of duplicate cover',row)
    for result in (away,into):
     assert result['primaryTarget'] is not None and math.hypot(result['primaryTarget']['x']-row['ballX'],
      result['primaryTarget']['y']-row['y'])<100,(kind,'primary still presses the live ball',row)
