@@ -1,3 +1,9 @@
+
+### 2026-11-30 — .482 inherited primary-turn browser fixture correction
+**Diagnosis:** Full Regression Census #46494127513 on .481 failed only `ai_pass_receiver_cover_browser_qa.py` in browser shard 0; all four Node shards and the other three Chromium shards passed. The turning-away support fixture started 51.2 units from the live fallback target while the test required less than 45; the turning-into case remained more than 80 units away. This is a fixture placement mismatch, not a production pass-cover failure.
+**Correction:** Move only the turning-away/turning-into support fixture 15 units toward its measured fallback point (ball-relative 190→205) in the setup and its matching `supportStart` assertion. Keep both `<45` and `>80` acceptance boundaries and all production code unchanged.
+**Release gate:** .482 exact-head Modular QA and all four Node/four Chromium Census shards remain required; the older .481 failure is not a promotion result.
+
 **0.12.81.482 — PLAYER-OFFBALL-WALK-BALL-GAZE-01 (30 November 2026):** Existing players now keep a smaller, speed-scaled glance toward the live ball while walking or slow-jogging off-ball up to 92 units/s. Stationary gaze is unchanged; faster locomotion and action poses remain neutral. The cue is render-only, reduced-flash-safe and does not change player/ball state, movement, timing, saves, rosters, four actions or offline play.
 
 ### 2026-11-30 — PLAYER-OFFBALL-WALK-BALL-GAZE-01 (smf-hourly-dev-20261019)
