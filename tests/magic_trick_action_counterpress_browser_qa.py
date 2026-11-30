@@ -5,7 +5,9 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 fixture=ROOT/'tests/.generated/play.html'
 assert fixture.exists(),'Build current modular browser fixture first'
-html=fixture.read_text(encoding='utf-8')
+fixture_text=fixture.read_text(encoding='utf-8')
+html=fixture_text.split('<script type="module">',1)[0]+'</body></html>'
+js=fixture_text.split('<script type="module">',1)[1].split('</script>',1)[0]
 with sync_playwright() as pw:
  browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
  for label,viewport,touch in [('desktop',{'width':1280,'height':720},False),('simulated-touch',{'width':844,'height':390},True)]:
@@ -13,7 +15,6 @@ with sync_playwright() as pw:
   page=context.new_page();errors=[];page.on('pageerror',lambda exc:errors.append(str(exc)))
   page.set_content(html,wait_until='load')
   page.evaluate("""() => {const v=new Map();Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>v.get(k)||null,setItem:(k,x)=>v.set(k,String(x)),removeItem:k=>v.delete(k),clear:()=>v.clear()}})}""")
-  js=fixture.read_text(encoding='utf-8').split('<script type="module">',1)[1].split('</script>',1)[0]
   page.add_script_tag(content=js,type='module');page.wait_for_function('!!window.SupermagicFootball?.game',timeout=60000)
   result=page.evaluate("""() => {
    const g=SupermagicFootball.game,cases=[
