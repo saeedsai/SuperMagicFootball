@@ -53,6 +53,7 @@ with sync_playwright() as pw:
     let event;
     try{fired=g.tryMagicTrick(carrier);event=g.events.at(-1)||{};}finally{Math.random=old;}
     return {fired,countered:event.countered,timer:defender.magicReadCounterpressTimer||0,
+     cue:defender.magicReadCueTimer||0,
      humanSelected:human&&g.controlled[defender.t]===defender.i,ownerRetained:g.ball.owner===carrier};
    }
    const cpu=[];
@@ -69,13 +70,13 @@ with sync_playwright() as pw:
   }""")
   assert result['actionButtons']==4,(label,'gameplay action count changed',result)
   for case in result['cpu']:
-   assert case['fired'] and case['countered'] is True and abs(case['timer']-.42)<1e-9 and case['ownerRetained'],(label,'CPU counter follow-through',case)
+   assert case['fired'] and case['countered'] is True and abs(case['timer']-.42)<1e-9 and abs(case['cue']-.48)<1e-9 and case['ownerRetained'],(label,'CPU counter follow-through',case)
   for case in result['human']:
-   assert case['fired'] and case['countered'] is True and case['timer']==0 and case['humanSelected'] and case['ownerRetained'],(label,'selected-human control',case)
+   assert case['fired'] and case['countered'] is True and case['timer']==0 and abs(case['cue']-.48)<1e-9 and case['humanSelected'] and case['ownerRetained'],(label,'selected-human control',case)
   for case in result['idle']:
-   assert case['fired'] and case['countered'] is False and case['timer']==0,(label,'idle marker',case)
+   assert case['fired'] and case['countered'] is False and case['timer']==0 and case['cue']==0,(label,'idle marker',case)
   for case in result['teleportOutside']:
-   assert case['fired'] and case['countered'] is False and case['timer']==0,(label,'off-lane Teleport slide',case)
+   assert case['fired'] and case['countered'] is False and case['timer']==0 and case['cue']==0,(label,'off-lane Teleport slide',case)
   assert not errors,(label,errors)
   print('MAGIC_ACTION_COUNTERPRESS_BROWSER_PASS',label,result,flush=True)
   context.close()

@@ -38,6 +38,7 @@ test('successful active Magic Trick JUMP/slide/PASS-poke counterers receive boun
   assert.equal(activate(game,carrier),true,JSON.stringify({team,...entry}));
   assert.equal(game.events.at(-1)?.countered,true,JSON.stringify({team,...entry,event:game.events.at(-1)}));
   assert.equal(defender.magicReadCounterpressTimer,.42,JSON.stringify({team,...entry,timer:defender.magicReadCounterpressTimer}));
+  assert.equal(defender.magicReadCueTimer,.48,JSON.stringify({team,...entry,cue:defender.magicReadCueTimer}));
   assert.equal(game.ball.owner,carrier);
   assert.equal(game.updateMagicReadCounterpress(defender,.12),true);
   assert.ok(Math.abs(defender.magicReadCounterpressTimer-.30)<1e-9);
@@ -51,6 +52,7 @@ test('selected-human action counters retain direct control and receive no AI tim
   assert.equal(activate(game,carrier),true);assert.equal(game.events.at(-1)?.countered,true);
   assert.equal(game.controlled[defender.t],defender.i);assert.equal(game.inControl(defender.t),true);
   assert.equal(defender.magicReadCounterpressTimer||0,0,JSON.stringify({team,...entry}));
+  assert.equal(defender.magicReadCueTimer,.48,JSON.stringify({team,...entry,cue:defender.magicReadCueTimer}));
  }
 });
 test('idle markers and off-lane Teleport slides do not earn counterpress',async()=>{
@@ -59,14 +61,17 @@ test('idle markers and off-lane Teleport slides do not earn counterpress',async(
   const {game,carrier,defender}=await scenario(ENGINE,team,{trick,action:'idle'});
   assert.equal(activate(game,carrier),true);assert.equal(game.events.at(-1)?.countered,false);
   assert.equal(defender.magicReadCounterpressTimer||0,0);
+  assert.equal(defender.magicReadCueTimer||0,0);
  }
  for(const team of [0,1]){
   const {game,carrier,defender}=await scenario(ENGINE,team,{trick:'teleport',action:'slide',offLane:true});
   assert.equal(activate(game,carrier),true);assert.equal(game.events.at(-1)?.countered,false);
   assert.equal(defender.magicReadCounterpressTimer||0,0);
+  assert.equal(defender.magicReadCueTimer||0,0);
  }
  const {game,carrier,defender}=await scenario(ENGINE,0,{trick:'hideBall',action:'punch'});
  defender.dx=1;defender.moveVX=0;defender.moveVY=0;defender.face=1;
  assert.equal(activate(game,carrier),true);assert.equal(game.events.at(-1)?.countered,false);
  assert.equal(defender.magicReadCounterpressTimer||0,0);
+ assert.equal(defender.magicReadCueTimer||0,0);
 });

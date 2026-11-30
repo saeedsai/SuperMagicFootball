@@ -489,9 +489,10 @@ with sync_playwright() as pw:
      for(const q of g.players)if(q!==receiver&&q!==primary&&q!==support&&!q.keeper){q.down=true;q.stun=1;q.z=0;}
      Object.assign(receiver,{x:receiverX,y,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:0,moveVY:0,slideTimer:0});
-     // 70 units puts the aligned turn-in inside, while the 90-degree turn-away stays outside the 44-unit cover radius.
-     Object.assign(primary,{x:ballX+dir*70,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
-      moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,
+     // The pass-cover point sits back toward the ball: only a turn toward -dir
+     // reaches the 44-unit radius; a perpendicular turn must leave the lane to support.
+     Object.assign(primary,{x:ballX+dir*62,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
+      moveVX:-dir*100,moveVY:0,dx:turnAway?0:-dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,
       aiAssistTarget:null,cd:1});
      Object.assign(support,{x:ballX+dir*126,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:0,moveVY:0,slideTimer:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,cd:1});

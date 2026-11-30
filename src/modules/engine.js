@@ -2852,7 +2852,11 @@ class GameEngine{
    Number.isFinite(Number(defender.actionTimer))&&Number(defender.actionTimer)>0&&
    Number.isFinite(Number(defender.z))&&Number(defender.z)<20;
   const actionCounterpressTargets=new Set();
-  const addActionCounterpress=defender=>{if(defender&&!selectedHuman(defender))actionCounterpressTargets.add(defender);};
+  const addActionCounterpress=defender=>{
+   if(!defender)return;
+   defender.magicReadCueTimer=Math.max(Number(defender.magicReadCueTimer)||0,.48);
+   if(!selectedHuman(defender))actionCounterpressTargets.add(defender);
+  };
   if(countered){
    if(['fireball','freeze','bat','scream','spinBump','sandTrap'].includes(id)){
     for(const defender of counterRivals)
