@@ -2,6 +2,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../src/modules/engine.js'),'utf8');
+const aiSource=fs.readFileSync(path.join(__dirname,'../src/modules/ai.js'),'utf8');
+const turnStart=aiSource.indexOf('function carrierTurnAwareVelocity('),turnEnd=aiSource.indexOf('\n}',turnStart)+2;
+assert.ok(turnStart>=0&&turnEnd>turnStart,'extract production Agility-limited turn velocity');
+const carrierTurnAwareVelocity=vm.runInNewContext('('+aiSource.slice(turnStart,turnEnd)+')');
+const leadStart=aiSource.indexOf('function supportRunReceiverLead('),leadEnd=aiSource.indexOf('\n}',leadStart)+2;
+assert.ok(leadStart>=0&&leadEnd>leadStart,'extract production support receiver lead');
+const supportRunReceiverLead=vm.runInNewContext('('+aiSource.slice(leadStart,leadEnd)+')',{carrierTurnAwareVelocity});
 const start=source.indexOf('\n rollKeeper(p){'),end=source.indexOf('\n command(p,a){',start);
 assert(start>0&&end>start,'real keeper roll method absent from engine');
 const readyStart=source.indexOf('function keeperDistributionReceiverReady(');
@@ -13,7 +20,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const scoreStart=source.indexOf('function keeperOutletScore('),scoreEnd=source.indexOf('\n}',scoreStart)+2;
 assert.ok(scoreStart>=0&&scoreEnd>scoreStart,'extract real keeper outlet safety score');
 const keeperOutletScore=vm.runInNewContext('('+source.slice(scoreStart,scoreEnd)+')',{distance:d});
-const roll=vm.runInNewContext('({'+source.slice(start,end)+'})',{distance:d,stat:()=>74,clamp,keeperOutletScore,keeperDistributionReceiverReady}).rollKeeper;
+const roll=vm.runInNewContext('({'+source.slice(start,end)+'})',{
+ distance:d,stat:()=>74,clamp,keeperOutletScore,keeperDistributionReceiverReady,supportRunReceiverLead
+}).rollKeeper;
 const commandStart=source.indexOf('\n command(p,a){'),commandEnd=source.indexOf('\n autoSwitch(t,',commandStart);
 const command=vm.runInNewContext('({'+source.slice(commandStart,commandEnd)+'})').command;
 function setup(team=0) {
@@ -142,4 +151,27 @@ test('new mechanism preserves original pass/shoot and four-button command routin
  assert.match(slice,/if\(a==='dribble'\)/);
  assert.match(source,/p\.keeperHold>=1\.35/,'AI keeper distribution timer unchanged');
  assert.match(source,/this\.rollKeeper\(holder\)/);
+});
+
+test('keeper roll uses the same Agility-limited turning receiver lead for lane safety and launch on both sides',()=>{
+ for(const team of [0,1]){
+  const {g,keeper,near,far}=setup(team),dir=team===0?1:-1;
+  far.stun=.4;
+  Object.assign(near,{moveVX:0,moveVY:200,dx:dir,dy:0});
+  near.src.agility=100;
+  const high=supportRunReceiverLead(near,.14,35);
+  const low=supportRunReceiverLead({...near,src:{...near.src,agility:1}},.14,35);
+  assert.ok(Math.abs(high.x)>Math.abs(low.x),JSON.stringify({team,high,low}));
+  assert.ok(high.y<low.y,JSON.stringify({team,high,low}));
+  assert.equal(Math.sign(high.x),dir,JSON.stringify({team,high,dir}));
+  let safetyTarget=null;
+  g.keeperPassingLane=(p,target)=>{
+   safetyTarget={x:target.x,y:target.y};
+   return {clear:true,endpoint:320,interception:220};
+  };
+  assert.equal(g.rollKeeper(keeper),true);
+  assert.deepEqual(safetyTarget,{x:near.x+high.x,y:near.y+high.y});
+  assert.deepEqual({x:keeper.x+g.free[0].dx,y:keeper.y+g.free[0].dy},safetyTarget,
+   'the launch must reuse the exact lead that passed lane safety');
+ }
 });
