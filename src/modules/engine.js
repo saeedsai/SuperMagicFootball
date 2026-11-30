@@ -2812,7 +2812,7 @@ class GameEngine{
   // HIDE-BALL-POKE-CONE-01: PASS poke must face the actual carrier, including
   // diagonal approaches. Close-range pokes get a slightly wider aim cone;
   // sideways and backwards pokes still cannot read the fake ball.
-  const hideBallPoked=id==='hideBall'&&counterRivals.some(rival=>distance(p,rival)<=70&&
+  const hideBallPokeDefenders=id==='hideBall'?counterRivals.filter(rival=>distance(p,rival)<=70&&
    rival.action==='punch'&&Number.isFinite(rival.actionTimer)&&rival.actionTimer>0&&
    Number.isFinite(rival.z)&&rival.z<20&&(()=>{
     const towardX=p.x-rival.x,towardY=p.y-rival.y;
@@ -2826,7 +2826,8 @@ class GameEngine{
     const facing=headingLength>.1?norm(vx,vy):norm(rival.face||1,0);
     const range=Math.hypot(towardX,towardY);
     return range>1&&((towardX*facing.x+towardY*facing.y)/range)>=(range<=30?.5:.65);
-   })());
+   })()):[];
+  const hideBallPoked=hideBallPokeDefenders.length>0;
   const bumpOrSand=id==='spinBump'||id==='sandTrap';
   // Spin Bump and Sand Trap are close-range pulses: any defender inside the
   // existing 82-unit radius can evade them with the same live JUMP/SHOOT slide.
@@ -2842,6 +2843,46 @@ class GameEngine{
   const fieldTrickSlid=fieldTrick&&rivals.some(q=>distance(p,q)<radius&&q.action==='slide'&&Number.isFinite(q.actionTimer)&&q.actionTimer>0&&Number.isFinite(q.z)&&q.z<20);
   const fieldTrickJumped=fieldTrick&&rivals.some(q=>distance(p,q)<radius&&q.action==='jump'&&Number.isFinite(q.actionTimer)&&q.actionTimer>0&&Number.isFinite(q.z)&&q.z>=20);
   const countered=id==='lightning'?false:!!(screenRead||jumpDodged||fireballParried||screamDodged||screamParried||freezeDodged||freezeParried||batDodged||batParried||teleportParried||teleportJumpBlocked||hideBallPoked||spinBumpSlid||spinBumpJumped||fieldTrickSlid||fieldTrickJumped||!!directCounterDefender);
+  // A CPU that actively completes an action-based Trick counter keeps its
+  // defensive lane through the landing/recovery beat. Reuse the bounded
+  // movement-only timer; selected-human defenders retain direct control.
+  const activeCounterJump=defender=>(defender.action==='jump'||defender.action==='doubleJump')&&
+   Number.isFinite(Number(defender.actionTimer))&&Number(defender.actionTimer)>0&&
+   Number.isFinite(Number(defender.z))&&Number(defender.z)>=20;
+  const activeCounterSlide=defender=>defender.action==='slide'&&
+   Number.isFinite(Number(defender.actionTimer))&&Number(defender.actionTimer)>0&&
+   Number.isFinite(Number(defender.z))&&Number(defender.z)<20;
+  const actionCounterpressTargets=new Set();
+  const addActionCounterpress=defender=>{if(defender&&!selectedHuman(defender))actionCounterpressTargets.add(defender);};
+  if(countered){
+   if(['fireball','freeze','bat','scream','spinBump','sandTrap'].includes(id)){
+    for(const defender of counterRivals)
+     if(activeCounterJump(defender)||activeCounterSlide(defender))addActionCounterpress(defender);
+   }else if(fieldTrick){
+    for(const defender of rivals)if(distance(p,defender)<radius&&
+     ((defender.action==='jump'&&Number.isFinite(Number(defender.actionTimer))&&Number(defender.actionTimer)>0&&
+       Number.isFinite(Number(defender.z))&&Number(defender.z)>=20)||activeCounterSlide(defender)))
+      addActionCounterpress(defender);
+   }else if(id==='teleport'){
+    const inputX=Number.isFinite(p.dx)?p.dx:0,inputY=Number.isFinite(p.dy)?p.dy:0;
+    const forward=Math.hypot(inputX,inputY)>1e-6?norm(inputX,inputY):norm(p.face||1,0);
+    for(const defender of rivals){
+     if(distance(p,defender)>=radius)continue;
+     const offsetX=defender.x-p.x,offsetY=defender.y-p.y;
+     const ahead=offsetX*forward.x+offsetY*forward.y;
+     const across=Math.abs(offsetX*forward.y-offsetY*forward.x);
+     const jumpLane=defender.action==='jump'&&Number.isFinite(Number(defender.actionTimer))&&
+      Number(defender.actionTimer)>0&&Number.isFinite(Number(defender.z))&&Number(defender.z)>=20&&
+      ahead>=35&&ahead<=105&&across<=38;
+     const slideLane=activeCounterSlide(defender)&&ahead>0&&ahead<=85&&across<=35;
+     if(jumpLane||slideLane)addActionCounterpress(defender);
+    }
+   }else if(id==='hideBall'){
+    for(const defender of hideBallPokeDefenders)addActionCounterpress(defender);
+   }
+   for(const defender of actionCounterpressTargets)
+    defender.magicReadCounterpressTimer=Math.max(Number(defender.magicReadCounterpressTimer)||0,.42);
+  }
    // A new Trick supersedes any short-lived Teleport afterimage.
    p.teleportTrail=null;
   p.magicReadyAt=this.clock+6;
