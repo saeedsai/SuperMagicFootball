@@ -96,7 +96,21 @@ with sync_playwright() as pw:
      face:-dir,dx:-dir,dy:0,moveVX:-dir*120,moveVY:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
      magicReadCueTimer:0,magicReadCounterpressTimer:0});
     Object.assign(target.src,{defence:20});g.controlled[1-side]=target.i;g.ball.owner=caster;g.ball.x=caster.x;g.ball.y=caster.y;g.ball.z=0;g.clock=4;
-    if(!g.tryMagicTrick(caster)||caster.lightningPending?.target!==target||caster.lightningPending?.backup)throw Error('Lightning did not retain the already-countering selected human '+JSON.stringify({side,action}));
+    const started=g.tryMagicTrick(caster);
+    if(!started||caster.lightningPending?.target!==target||caster.lightningPending?.backup){
+     const pending=caster.lightningPending;
+     const nearby=g.players.filter(v=>v.t===target.t&&!v.keeper).map(v=>({id:v.src?.id,i:v.i,x:v.x,y:v.y,
+      distance:Math.hypot(v.x-caster.x,v.y-caster.y),action:v.action,actionTimer:v.actionTimer,z:v.z,
+      stun:v.stun,down:v.down,invuln:v.invuln,magicReadCueTimer:v.magicReadCueTimer}));
+     throw Error('Lightning did not retain the already-countering selected human '+JSON.stringify({
+      side,action,started,matchState:g.matchState,clock:g.clock,ownerIsCaster:g.ball.owner===caster,
+      caster:{team:caster.t,id:caster.src?.id,magicTrick:caster.src?.magicTrick,stun:caster.stun,
+       magicReadyAt:caster.magicReadyAt,pending:!!caster.lightningPending},
+      expectedTarget:{team:target.t,id:target.src?.id,i:target.i,action:target.action,
+       actionTimer:target.actionTimer,z:target.z,stun:target.stun,invuln:target.invuln},
+      pendingTarget:pending?.target?.src?.id||null,pendingBackup:pending?.backup?.src?.id||null,nearby
+     }));
+    }
     caster.lightningPending.remaining=0;g.resolveLightningTrick(caster);const event=g.events.at(-1);
     if(event?.countered!==true||target.magicReadCueTimer<.48||(Number(target.magicReadCounterpressTimer)||0)>0||g.ball.owner!==caster)throw Error('Selected-human Lightning '+action+' counter cue failed '+JSON.stringify({side,action,event,cue:target.magicReadCueTimer,timer:target.magicReadCounterpressTimer}));
     humanActionCases.push({side,action,cue:target.magicReadCueTimer,counterpress:target.magicReadCounterpressTimer,countered:event.countered});
