@@ -3181,7 +3181,7 @@ class GameEngine{
   // bounded read helps CPU lane choice; for human feints it becomes a counter
   // only when a ready second defender is actively closing the requested exit.
   const escapeHorizon=.12;
-  const escapeRisk=(candidateSide,candidates=opponents.slice(1))=>{
+  const escapeRisk=(candidateSide,candidates=opponents.slice(1),includeStaticOccupancy=true)=>{
    const endX=clamp(p.x+(forward.x*style.forward+lateral.x*style.lateral*candidateSide)*quality,F.x+23,F.x+F.w-23);
    const endY=clamp(p.y+(forward.y*style.forward+lateral.y*style.lateral*candidateSide)*quality,F.y+24,F.y+F.h-24);
    const dx=endX-p.x,dy=endY-p.y,segmentSquared=dx*dx+dy*dy;
@@ -3218,10 +3218,14 @@ class GameEngine{
     const currentEndGap=Math.hypot(opponent.x-endX,opponent.y-endY);
     const futureEndGap=Math.hypot(futureX-endX,futureY-endY);
     const closing=Math.max(currentGap-futureGap,currentEndGap-futureEndGap);
-    if(closing<6)continue;
+    // A ready second marker can already occupy the exit pocket without closing.
+    // Count that body-space risk separately from the primary marker's duel odds.
+    const occupiedLaneRisk=includeStaticOccupancy
+     ?Math.max(0,48-futureGap)*.85+Math.max(0,60-futureEndGap)*.55:0;
+    if(closing<6){risk+=occupiedLaneRisk;continue;}
     const weight=Math.min(1,closing/24);
     risk+=Math.max(0,78-futureGap)*weight+
-     Math.max(0,100-futureEndGap)*.45*weight;
+     Math.max(0,100-futureEndGap)*.45*weight+occupiedLaneRisk*.35;
    }
    return risk;
   };
@@ -3249,7 +3253,7 @@ class GameEngine{
   // selected escape lane; generic pressure is already represented by dribbleOdds.
   // This lane-specific read is capped at 10 percentage points.
   const primaryMarkerPenalty=!byAI&&close&&rival&&Math.abs(style.lateral)>1
-   ?Math.min(.10,Math.max(0,escapeRisk(side,[rival])-20)*.00125):0;
+   ?Math.min(.10,Math.max(0,escapeRisk(side,[rival],false)-20)*.00125):0;
   // A second human-side marker can shave at most 16 percentage points from
   // success, and only after closing at least 20 risk units into the chosen lane.
   // Stationary, retreating, airborne, downed and recovering markers add no penalty.

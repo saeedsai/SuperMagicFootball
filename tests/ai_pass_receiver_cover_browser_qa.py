@@ -455,8 +455,6 @@ with sync_playwright() as pw:
        shot:null,strike:null,ordinaryShot:false});
       g.clock=.2;g.driveAI(support,.016);
       const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
-      if(supportTarget)Object.assign(primary,{x:supportTarget.x-dir*55,y:supportTarget.y,
-       moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0});
       g.driveAI(primary,.016);
       const primaryTarget=primary.aiTarget?{x:primary.aiTarget.x,y:primary.aiTarget.y}:null;
       return {supportTarget,primaryTarget,ownerRetained:g.ball.owner===null};
@@ -510,6 +508,12 @@ with sync_playwright() as pw:
       attacker:attackingTeam,lastTouchTeam:attackingTeam,x:ballX,y,z:8,vx:dir*600,vy:0,vz:40,
       age:.15,shot:null,strike:null,ordinaryShot:false});
      g.clock=.2;g.driveAI(support,.016);
+     const baselineSupportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
+     if(!baselineSupportTarget)throw new Error('live engine did not provide the primary-turn baseline');
+     Object.assign(primary,{x:baselineSupportTarget.x-dir*55,y:baselineSupportTarget.y,
+      moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,aiAssistTarget:null});
+     support.aiTarget=null;support.aiTimer=0;support.aiAssistTarget=null;
+     g.driveAI(support,.016);
      const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
      g.driveAI(primary,.016);
      const primaryTarget=primary.aiTarget?{x:primary.aiTarget.x,y:primary.aiTarget.y}:null;

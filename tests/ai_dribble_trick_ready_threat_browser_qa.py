@@ -94,6 +94,17 @@ with sync_playwright() as pw:
                 rows.push({team,kind:'primary-slide-away',...run(team,
                     {...primarySlide,slideDY:-1},{},true,false,0,'stepovers',
                     {dribbling:96,agility:96})});
+                const staticNearest={x:x+dir*35,y:y-dir*35};
+                const staticBlocker={x:x+dir*55,y:y+dir*31,moveVX:0,moveVY:0};
+                const staticOffLane={x:x+dir*55,y:y-dir*31,moveVX:0,moveVY:0};
+                rows.push({team,teamDirection:dir,kind:'static-exit-cover-cpu',...run(team,staticNearest,staticBlocker,
+                    true,false,.4,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
+                rows.push({team,teamDirection:dir,kind:'static-exit-cover-human',...run(team,staticNearest,staticBlocker,
+                    false,false,.9,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
+                rows.push({team,teamDirection:dir,kind:'static-exit-cover-clear-human',...run(team,staticNearest,{down:true},
+                    false,false,.9,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
+                rows.push({team,teamDirection:dir,kind:'static-offlane-cover-cpu',...run(team,staticNearest,staticOffLane,
+                    true,false,.4,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
             }
             return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
                 canonicalTeams:SupermagicFootball.teams.filter(team=>
@@ -101,7 +112,7 @@ with sync_playwright() as pw:
         }""")
         assert result['buttons']==4,(kind,result)
         assert result['canonicalTeams']==223,(kind,result)
-        assert len(result['rows'])==50,(kind,result)
+        assert len(result['rows'])==58,(kind,result)
         for row in result['rows']:
             assert row['attempted'],(kind,row)
             if row['kind'] in ('downed','invulnerable','shot-down'):
@@ -138,6 +149,14 @@ with sync_playwright() as pw:
                 assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']>0,(kind,row)
             elif row['kind'] in ('primary-slide-expired','primary-slide-away'):
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']>0,(kind,row)
+            elif row['kind']=='static-exit-cover-cpu':
+                assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']<0,(kind,row)
+            elif row['kind']=='static-exit-cover-human':
+                assert row['ai'] is False and row['success'] is False and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
+            elif row['kind']=='static-exit-cover-clear-human':
+                assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
+            elif row['kind']=='static-offlane-cover-cpu':
+                assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'CPU/human active-threat duel, escape-side selection, 223 teams and four actions',flush=True)
         ctx.close()
