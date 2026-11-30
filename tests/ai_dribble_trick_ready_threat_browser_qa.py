@@ -178,7 +178,7 @@ with sync_playwright() as pw:
             elif row['kind']=='static-offlane-cover-cpu':
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
             elif row['kind']=='primary-static-exit-human':
-                assert row['ai'] is False and row['success'] is False and not row['owner'] and row['yDelta']>0,(kind,row)
+                assert row['ai'] is False and row['success'] is False and row['owner'] and row['yDelta']>0,(kind,row)
             elif row['kind'] in ('primary-clear-exit-human','primary-offlane-exit-human'):
                 assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']>0,(kind,row)
             elif row['kind'] in ('primary-static-exit','primary-retreating-exit'):

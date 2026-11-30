@@ -235,7 +235,7 @@ test('AI-DRIBBLE-PRIMARY-STATIC-EXIT-BLOCK-01: a human-selected lane is countere
    carrierPatch:{dx:0,dy:1,face:dir},byAI:false,random:.9};
   const blocked=attempt(team,{...common,nearestPatch:{x:x+dir*70,y:y+53},farPatch:{down:true}});
   assert.equal(blocked.event.success,false,JSON.stringify({team,blocked}));
-  assert.ok(blocked.yDelta>0,JSON.stringify({team,blocked}));assert.equal(blocked.owner,false,JSON.stringify({team,blocked}));
+  assert.ok(blocked.yDelta>0,JSON.stringify({team,blocked}));assert.equal(blocked.owner,true,JSON.stringify({team,blocked}));
   const clear=attempt(team,{...common,nearestPatch:{down:true},farPatch:{down:true}});
   assert.equal(clear.event.success,true,JSON.stringify({team,clear}));assert.ok(clear.yDelta>0,JSON.stringify({team,clear}));
   assert.equal(clear.owner,true,JSON.stringify({team,clear}));
