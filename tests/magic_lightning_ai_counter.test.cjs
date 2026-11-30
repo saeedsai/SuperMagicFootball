@@ -27,6 +27,11 @@ const helperStart=engine.indexOf('function lightningDefenderCounters('),helperEn
 assert.ok(helperStart>=0&&helperEnd>helperStart,'Lightning shared counter helper exists');
 const lightningDefenderCounters=vm.runInNewContext('('+engine.slice(helperStart,helperEnd)+')',{defenderFacesCarrier2D:face2d,stat});
 const react=method('reactToLightningTrick',{distance,lightningDefenderCounters,lightningTargetReady});
+const readStart=engine.indexOf('function lightningDefenderRead('),readEnd=readStart<0?-1:engine.indexOf('\n}',readStart)+2;
+assert.ok(readStart>=0&&readEnd>readStart,'Lightning grounded-read helper exists');
+const lightningDefenderRead=vm.runInNewContext('('+engine.slice(readStart,readEnd)+')',{defenderFacesCarrier2D:face2d,stat});
+const resolve=method('resolveLightningTrick',{distance,lightningTargetReady,lightningDefenderRead,lightningDefenderCounters});
+const updateCounterpress=method('updateMagicReadCounterpress');
 function setup(side=0,patch={}){
  const caster={t:1-side,keeper:false,x:1080,y:620,lightningPending:null};
  const cpu={t:side,x:1120,y:620,z:0,stun:0,action:'run',actionTimer:0,
@@ -164,4 +169,58 @@ test('the existing READ cue remains visible during an active airborne JUMP but n
  labels.length=0;
  draw(ctx,{magicReadCueTimer:.48,action:'doubleJump',actionTimer:.5,z:62},false,1,1);
  assert.ok(labels.includes('READ!'),'active double jump keeps the read label');
+});
+
+
+function lightningResolutionState({targetAction='jump',targetSelected=false,targetRead=false,backupAction=null}={}){
+ const caster={t:0,x:100,y:100,src:{name:'Caster',dribbling:50},lightningPending:null};
+ const target={t:1,i:3,x:150,y:100,z:targetAction==='jump'?48:0,stun:0,down:false,invuln:0,
+  action:targetAction,actionTimer:['jump','slide'].includes(targetAction)?.2:0,
+  face:targetRead?-1:1,dx:targetRead?-1:1,dy:0,moveVX:0,moveVY:0,
+  src:{name:'Target',defence:targetRead?70:20},magicReadCueTimer:0,magicReadCounterpressTimer:0};
+ const backup=backupAction?{t:1,i:4,x:170,y:100,z:backupAction==='jump'?48:0,stun:0,down:false,invuln:0,
+  action:backupAction,actionTimer:backupAction==='jump'||backupAction==='slide'?.2:0,
+  face:1,dx:1,dy:0,moveVX:0,moveVY:0,src:{name:'Backup',defence:70},
+  magicReadCueTimer:0,magicReadCounterpressTimer:0}:null;
+ caster.lightningPending={remaining:.1,target,backup};
+ const game={players:[caster,target,...(backup?[backup]:[])],controlled:[3,targetSelected?3:2],events:[],
+  inControl(){return true;},emit(type,payload){this.events.push({type,...payload});}};
+ return{game,caster,target,backup};
+}
+
+test('Lightning counter resolution gives a CPU JUMP counter a bounded press follow-through',()=>{
+ const state=lightningResolutionState({targetAction:'jump'});
+ assert.equal(resolve.call(state.game,state.caster),false);
+ assert.equal(state.game.events.at(-1)?.countered,true);
+ assert.equal(state.target.magicReadCounterpressTimer,.42);
+ assert.equal(updateCounterpress.call(state.game,state.target,.12),true);
+ assert.ok(Math.abs(state.target.magicReadCounterpressTimer-.30)<1e-9);
+ assert.equal(updateCounterpress.call(state.game,state.target,.31),false);
+ assert.equal(state.target.magicReadCounterpressTimer,0);
+});
+
+test('Lightning grounded reads and selected-human CPU backup assign follow-through to the actual CPU counter',()=>{
+ const read=lightningResolutionState({targetAction:'run',targetRead:true});
+ assert.equal(resolve.call(read.game,read.caster),false);
+ assert.equal(read.game.events.at(-1)?.countered,true);
+ assert.equal(read.target.magicReadCueTimer,.48);
+ assert.equal(read.target.magicReadCounterpressTimer,.42);
+
+ const backup=lightningResolutionState({targetAction:'idle',targetSelected:true,backupAction:'jump'});
+ assert.equal(resolve.call(backup.game,backup.caster),false);
+ assert.equal(backup.game.events.at(-1)?.countered,true);
+ assert.equal(backup.target.magicReadCounterpressTimer,0,'selected human keeps direct control');
+ assert.equal(backup.backup.magicReadCounterpressTimer,.42,'CPU backup that actually countered receives follow-through');
+});
+
+test('Lightning misses and selected-human counters do not grant CPU counterpress',()=>{
+ const miss=lightningResolutionState({targetAction:'run'});
+ assert.equal(resolve.call(miss.game,miss.caster),true);
+ assert.equal(miss.game.events.at(-1)?.hit,true);
+ assert.equal(miss.target.magicReadCounterpressTimer,0);
+
+ const human=lightningResolutionState({targetAction:'jump',targetSelected:true});
+ assert.equal(resolve.call(human.game,human.caster),false);
+ assert.equal(human.game.events.at(-1)?.countered,true);
+ assert.equal(human.target.magicReadCounterpressTimer,0,'selected human is not given an AI-only timer');
 });

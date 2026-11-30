@@ -36,7 +36,13 @@ with sync_playwright() as pw:
     }
     let z=cpu.z,vz=cpu.vz,left=warning;
     while(left>1e-9){const dt=Math.min(1/hz,left);z+=vz*dt;vz-=1080*dt;left-=dt;}
-    cases.push({side,hz,frames,z:cpu.z,zAtResolve:z,action:cpu.action,cueTimer:cpu.magicReadCueTimer||0,warning,
+    if((cpu.magicReadCounterpressTimer||0)>0)throw Error('Lightning counterpress started before resolution');
+    cpu.z=z;g.resolveLightningTrick(caster);
+    const resolved=g.events.at(-1);
+    if(resolved?.countered!==true||!(cpu.magicReadCounterpressTimer>=.42))
+     throw Error('Successful primary CPU Lightning counter did not start follow-through '+JSON.stringify({side,hz,resolved,timer:cpu.magicReadCounterpressTimer}));
+    cases.push({side,hz,frames,z:cpu.z,zAtResolve:z,action:cpu.action,cueTimer:cpu.magicReadCueTimer||0,
+     counterpressTimer:cpu.magicReadCounterpressTimer,warning,resolved:resolved.countered,
      distance:Math.hypot(caster.x-cpu.x,caster.y-cpu.y)});
    }
    const backupCases=[];
@@ -72,7 +78,10 @@ with sync_playwright() as pw:
     if(backup.action!=='jump'||z<20||target.stun!==0||event?.countered!==true)
      throw Error('Lightning CPU backup failed to counter at '+fps+' Hz on side '+side+': '+JSON.stringify({z,action:backup.action,stun:target.stun,event}));
     if(!(backup.magicReadCueTimer>=.48))throw Error('Successful Lightning backup JUMP did not show READ cue '+JSON.stringify({side,fps,cue:backup.magicReadCueTimer}));
-    backupCases.push({side,fps,frames,z,cueTimer:backup.magicReadCueTimer,targetWasMarked:true,countered:event.countered});
+    if(!(backup.magicReadCounterpressTimer>=.42)||(Number(target.magicReadCounterpressTimer)||0)>0)
+     throw Error('Lightning follow-through was not assigned exclusively to the CPU backup '+JSON.stringify({side,fps,backup:backup.magicReadCounterpressTimer,target:target.magicReadCounterpressTimer}));
+    backupCases.push({side,fps,frames,z,cueTimer:backup.magicReadCueTimer,counterpressTimer:backup.magicReadCounterpressTimer,
+     targetWasMarked:true,countered:event.countered});
    }
    return {cases,backupCases,actionButtons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')

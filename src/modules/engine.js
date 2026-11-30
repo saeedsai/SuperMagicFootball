@@ -2925,9 +2925,17 @@ class GameEngine{
    Number.isFinite(backup.z)&&backup.z<20;
   const backupRead=!!(backupAvailable&&!backupInJump&&!backupInSlide&&lightningDefenderRead(backup,p));
   const backupCountered=!!(backupAvailable&&lightningDefenderCounters(backup,p));
+  const startCounterpress=counter=>{
+   const selectedHuman=counter&&typeof this.inControl==='function'&&this.inControl(counter.t)&&
+    Number.isInteger(counter.i)&&Number.isInteger(this.controlled?.[counter.t])&&this.controlled[counter.t]===counter.i;
+   if(counter&&!selectedHuman)
+    counter.magicReadCounterpressTimer=Math.max(Number(counter.magicReadCounterpressTimer)||0,.42);
+  };
   if(inJump||inSlide||read||backupCountered){
    if(read&&!inJump&&!inSlide)q.magicReadCueTimer=Math.max(Number(q.magicReadCueTimer)||0,.48);
    if(backupRead)backup.magicReadCueTimer=Math.max(Number(backup.magicReadCueTimer)||0,.48);
+   if(inJump||inSlide||read)startCounterpress(q);
+   if(backupCountered)startCounterpress(backup);
    this.emit('lightningTrickResolved',{team:p.t,player:p.src.name,target:q.src.name,hit:false,countered:true});return false;
   }
   q.stun=Math.max(q.stun,.32);q.action='hurt';q.actionTimer=Math.max(q.actionTimer||0,.32);q.lightningFx=.32;
