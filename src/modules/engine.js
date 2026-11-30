@@ -548,7 +548,7 @@ function keeperParrySide(keeper,players,shotOffset){
  }
  return selected;
 }
-function keeperDistributionReceiverReady(receiver){
+function keeperDistributionReceiverReady(receiver,maxHeight=18){
  if(!receiver||receiver.keeper||receiver.down)return false;
  const firstTouch=receiver.firstTouchControlTimer;
  if(firstTouch!=null&&(!Number.isFinite(Number(firstTouch))||Number(firstTouch)>0))return false;
@@ -558,7 +558,8 @@ function keeperDistributionReceiverReady(receiver){
   !timerClear(receiver.shotImpactKnockdownTimer)||
   !timerClear(receiver.shotImpactRiseTimer))return false;
  const z=receiver.z==null?0:Number(receiver.z);
- if(!Number.isFinite(z)||z>18)return false;
+ const heightLimit=Number.isFinite(maxHeight)?Math.max(0,Math.min(20,maxHeight)):18;
+ if(!Number.isFinite(z)||z>heightLimit)return false;
  if(receiver.action==='shotDown'||receiver.action==='shotGetUp')return false;
  if((receiver.action==='slide'||receiver.action==='hurt')&&!timerClear(receiver.actionTimer))return false;
  return Number.isFinite(receiver.x)&&Number.isFinite(receiver.y);
@@ -3369,9 +3370,8 @@ class GameEngine{
  rollKeeper(p){
   if(!p?.keeper||this.matchState!=='play'||this.ball.owner!==p||p.stun>0||!this.inControl(p.t))return false;
   const forward=p.t===0?1:-1;
-  const candidates=this.players.filter(q=>q.t===p.t&&!q.keeper&&q.stun<=0&&q.z<=20&&(q.firstTouchControlTimer==null||(Number.isFinite(Number(q.firstTouchControlTimer))&&Number(q.firstTouchControlTimer)<=0))&&
-   q!==p&&!(q.action==='slide'&&(q.actionTimer||0)>0)&&
-   !(q.action==='hurt'&&(q.actionTimer||0)>0)&&Number.isFinite(q.x)&&Number.isFinite(q.y)&&
+  const candidates=this.players.filter(q=>q!==p&&q.t===p.t&&q.stun<=0&&
+   keeperDistributionReceiverReady(q,20)&&
    (q.x-p.x)*forward>70&&distance(p,q)>=120&&distance(p,q)<920)
    .map(q=>{
     // Check the actual led landing point, not just the runner's old position.
@@ -3382,7 +3382,7 @@ class GameEngine{
    })
    // Rollouts are deliberate safe ground passes: do not roll to a teammate
    // who cannot stand to receive, or blindly into an occupied receiving lane.
-   .filter(v=>v.safe.clear&&!v.q.down&&(v.q.shotImpactKnockdownTimer||0)<=0)
+   .filter(v=>v.safe.clear)
    .sort((a,b)=>keeperOutletScore(p,a.landing,a.safe)-
                 keeperOutletScore(p,b.landing,b.safe));
   const receiver=candidates[0]?.q;

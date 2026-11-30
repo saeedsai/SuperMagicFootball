@@ -14,6 +14,8 @@ test('keeper receiver readiness rejects airborne, down, stunned and active recov
  assert.equal(receiverReady(base),true);
  assert.equal(receiverReady({...base,firstTouchControlTimer:0}),true);
  assert.equal(receiverReady({...base,firstTouchControlTimer:null}),true);
+ assert.equal(receiverReady({...base,z:19},20),true,'roll may preserve its existing 20-unit height boundary');
+ assert.equal(receiverReady({...base,z:19}),false,'short throw keeps the 18-unit default');
  const unavailable=[
   {down:true},{keeper:true},{stun:.1},{z:19},{z:NaN},{firstTouchControlTimer:.16},{firstTouchControlTimer:NaN},{firstTouchControlTimer:Infinity},
   {slideTimer:.1},{shotImpactKnockdownPending:.1},

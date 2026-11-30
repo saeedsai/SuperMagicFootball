@@ -4,12 +4,16 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../src/modules/engine.js'),'utf8');
 const start=source.indexOf('\n rollKeeper(p){'),end=source.indexOf('\n command(p,a){',start);
 assert(start>0&&end>start,'real keeper roll method absent from engine');
-const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const readyStart=source.indexOf('function keeperDistributionReceiverReady(');
+const readyEnd=source.indexOf('\n}',readyStart)+2;
+assert.ok(readyStart>=0&&readyEnd>readyStart,'extract production keeper receiver readiness');
+const keeperDistributionReceiverReady=vm.runInNewContext('('+source.slice(readyStart,readyEnd)+')');
+const d=(a,b)=>Math.hypot(a.x-b.x);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const scoreStart=source.indexOf('function keeperOutletScore('),scoreEnd=source.indexOf('\n}',scoreStart)+2;
 assert.ok(scoreStart>=0&&scoreEnd>scoreStart,'extract real keeper outlet safety score');
 const keeperOutletScore=vm.runInNewContext('('+source.slice(scoreStart,scoreEnd)+')',{distance:d});
-const roll=vm.runInNewContext('({'+source.slice(start,end)+'})',{distance:d,stat:()=>74,clamp,keeperOutletScore}).rollKeeper;
+const roll=vm.runInNewContext('({'+source.slice(start,end)+'})',{distance:d,stat:()=>74,clamp,keeperOutletScore,keeperDistributionReceiverReady}).rollKeeper;
 const commandStart=source.indexOf('\n command(p,a){'),commandEnd=source.indexOf('\n autoSwitch(t,',commandStart);
 const command=vm.runInNewContext('({'+source.slice(commandStart,commandEnd)+'})').command;
 function setup(team=0) {
@@ -71,6 +75,30 @@ test('stunned, airborne, opposing, rear and distant outlets cannot receive roll'
  g.players.push({t:0,keeper:false,x:100,y:650,stun:0,z:0,src:{id:'behind'}});
  g.players.push({t:0,keeper:false,x:keeper.x+1100,y:650,stun:0,z:0,src:{id:'distant'}});
  assert.equal(g.rollKeeper(keeper),false);assert.equal(g.free.length,0);
+});
+test('keeper roll skips active impact recovery receivers and chooses a ready teammate',()=>{
+ const states=[
+  {action:'shotDown',actionTimer:.3},
+  {action:'shotGetUp',actionTimer:.3},
+  {shotImpactKnockdownPending:.3},
+  {shotImpactKnockdownTimer:.3},
+  {shotImpactRiseTimer:.3}
+ ];
+ for(const patch of states){
+  const {g,keeper,near,far}=setup();
+  Object.assign(near,patch);
+  assert.equal(g.rollKeeper(keeper),true,JSON.stringify(patch));
+  assert.equal(g.ball.passTarget,far.src.id,JSON.stringify(patch));
+ }
+});
+test('keeper retains catch when every in-range rollout receiver is in impact recovery',()=>{
+ const {g,keeper,near,far}=setup();
+ Object.assign(near,{action:'shotDown',actionTimer:.3});
+ Object.assign(far,{action:'shotGetUp',actionTimer:.3});
+ const before=JSON.stringify(g.ball);
+ assert.equal(g.rollKeeper(keeper),false);
+ assert.equal(JSON.stringify(g.ball),before);
+ assert.equal(g.free.length,0);assert.equal(g.events.length,0);
 });
 test('keeper roll skips a receiver still settling first touch and chooses the ready outlet',()=>{
  const {g,keeper,near,far}=setup();near.firstTouchControlTimer=.16;

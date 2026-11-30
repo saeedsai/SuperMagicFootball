@@ -62,6 +62,22 @@ JS=r"""() => {
      }
      releaseHashes.push({side:t,frame,checksum,playerPixels});
    });
+   // A nearer teammate in shot-impact recovery is not a usable rollout target.
+   g.keeperCollect(keeper,'loose');
+   if(g.ball.owner!==keeper)throw Error('Keeper could not recover possession for receiver-readiness check');
+   Object.assign(target,{x:ox+dir*350,y:oy+25,z:0,stun:0,down:false,
+     action:'shotDown',actionTimer:.4,slideTimer:0,firstTouchControlTimer:0,
+     shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0});
+   Object.assign(player,{x:ox+dir*620,y:oy-25,z:0,stun:0,down:false,
+     action:'idle',actionTimer:0,slideTimer:0,firstTouchControlTimer:0,
+     shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
+     moveVX:0,moveVY:0});
+   const recoveryStart=g.events.length;
+   g.command(player,'dribble');
+   const recoveryEvents=g.events.slice(recoveryStart).filter(e=>e.type==='keeperDistribution'||e.type==='passIntent');
+   results[results.length-1].recoveryRoll=recoveryEvents.length===2&&recoveryEvents[0].mode==='roll';
+   results[results.length-1].recoveryTarget=recoveryEvents.find(e=>e.type==='keeperDistribution')?.target||null;
+   results[results.length-1].recoveryExpected=player.src.name;
    // Fail-closed case: no safe teammate. Catch again, close the passing lane.
    g.keeperCollect(keeper,'loose');
    // All active defenders close the corridor: do not rely on a random
@@ -111,6 +127,7 @@ with sync_playwright() as pw:
    assert r['owner'] and r['team']==r['side'] and r['z']<=15,(label,r)
    assert r['forward'] and r['blocked'],(label,r)
    assert r['releaseDuration']==.42,(label,r)
+   assert r['recoveryRoll'] and r['recoveryTarget']==r['recoveryExpected'],('recovery receiver must yield to a ready teammate',label,r)
   assert [r['side'] for r in data['results']]==[0,1],(label,data)
   assert all(count>=4 for count in data['phaseCounts']),('keeper roll release frames are not distinct at game scale for both sides',data['phaseCounts'])
   assert all(len(set(hashes))>=4 and hashes[0]!=hashes[-1] for hashes in data['phaseHashes']),('release and follow-through are not visibly distinct',data['phaseHashes'])
