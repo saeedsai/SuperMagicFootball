@@ -2812,7 +2812,7 @@ class GameEngine{
   // HIDE-BALL-POKE-CONE-01: PASS poke must face the actual carrier, including
   // diagonal approaches. Close-range pokes get a slightly wider aim cone;
   // sideways and backwards pokes still cannot read the fake ball.
-  const hideBallPokeDefenders=id==='hideBall'?counterRivals.filter(rival=>distance(p,rival)<=70&&
+  const hideBallPoked=id==='hideBall'&&counterRivals.some(rival=>distance(p,rival)<=70&&
    rival.action==='punch'&&Number.isFinite(rival.actionTimer)&&rival.actionTimer>0&&
    Number.isFinite(rival.z)&&rival.z<20&&(()=>{
     const towardX=p.x-rival.x,towardY=p.y-rival.y;
@@ -2826,8 +2826,7 @@ class GameEngine{
     const facing=headingLength>.1?norm(vx,vy):norm(rival.face||1,0);
     const range=Math.hypot(towardX,towardY);
     return range>1&&((towardX*facing.x+towardY*facing.y)/range)>=(range<=30?.5:.65);
-   })()):[];
-  const hideBallPoked=hideBallPokeDefenders.length>0;
+   })());
   const bumpOrSand=id==='spinBump'||id==='sandTrap';
   // Spin Bump and Sand Trap are close-range pulses: any defender inside the
   // existing 82-unit radius can evade them with the same live JUMP/SHOOT slide.
@@ -2878,7 +2877,20 @@ class GameEngine{
      if(jumpLane||slideLane)addActionCounterpress(defender);
     }
    }else if(id==='hideBall'){
-    for(const defender of hideBallPokeDefenders)addActionCounterpress(defender);
+    for(const defender of counterRivals){
+     if(distance(p,defender)>70||defender.action!=='punch'||
+      !Number.isFinite(defender.actionTimer)||defender.actionTimer<=0||
+      !Number.isFinite(defender.z)||defender.z>=20)continue;
+     const towardX=p.x-defender.x,towardY=p.y-defender.y;
+     let vx=Number.isFinite(defender.dx)?defender.dx:0,vy=Number.isFinite(defender.dy)?defender.dy:0;
+     let headingLength=Math.hypot(vx,vy);
+     if(headingLength<=.1){vx=Number.isFinite(defender.moveVX)?defender.moveVX:0;
+      vy=Number.isFinite(defender.moveVY)?defender.moveVY:0;headingLength=Math.hypot(vx,vy);}
+     const facing=headingLength>.1?norm(vx,vy):norm(defender.face||1,0);
+     const range=Math.hypot(towardX,towardY);
+     if(range>1&&((towardX*facing.x+towardY*facing.y)/range)>=(range<=30?.5:.65))
+      addActionCounterpress(defender);
+    }
    }
    for(const defender of actionCounterpressTargets)
     defender.magicReadCounterpressTimer=Math.max(Number(defender.magicReadCounterpressTimer)||0,.42);
