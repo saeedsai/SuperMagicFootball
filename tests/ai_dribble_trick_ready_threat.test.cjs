@@ -182,7 +182,7 @@ test('AI-DRIBBLE-STATIC-EXIT-COVER-01: a stationary second marker occupying the 
  for(const team of [0,1]){
   const dir=team===0?1:-1,x=field.x+field.w*.5,y=field.y+field.h*.5;
   const nearestPatch={x:x+dir*35,y:y-dir*35};
-  const blockerPatch={x:x+dir*55,y:y+dir*31,moveVX:0,moveVY:0};
+  const blockerPatch={x:x+dir*70,y:y+dir*50,moveVX:0,moveVY:0};
   const common={style:'lightningCut',carrierSrcPatch:{dribbling:95,agility:95},
    nearestSrcPatch:{defence:1,aggression:1},nearestPatch,random:.9};
   const clearHuman=attempt(team,{...common,byAI:false,farPatch:{down:true}});
@@ -195,7 +195,7 @@ test('AI-DRIBBLE-STATIC-EXIT-COVER-01: a stationary second marker occupying the 
   assert.equal(blockedCpu.event.success,true,JSON.stringify({team,blockedCpu}));
   assert.ok(blockedCpu.yDelta*dir<0,JSON.stringify({team,blockedCpu}));
   const offLaneCpu=attempt(team,{...common,byAI:true,random:.4,
-   farPatch:{x:x+dir*55,y:y-dir*31,moveVX:0,moveVY:0}});
+   farPatch:{x:x+dir*70,y:y-dir*50,moveVX:0,moveVY:0}});
   assert.equal(offLaneCpu.event.success,true,JSON.stringify({team,offLaneCpu}));
   assert.ok(offLaneCpu.yDelta*dir>0,JSON.stringify({team,offLaneCpu}));
  }

@@ -3221,7 +3221,7 @@ class GameEngine{
     // A ready second marker can already occupy the exit pocket without closing.
     // Count that body-space risk separately from the primary marker's duel odds.
     const occupiedLaneRisk=includeStaticOccupancy
-     ?Math.max(0,48-futureGap)*.85+Math.max(0,60-futureEndGap)*.55:0;
+     ?Math.max(0,18-futureGap)*3+Math.max(0,26-futureEndGap)*2:0;
     if(closing<6){risk+=occupiedLaneRisk;continue;}
     const weight=Math.min(1,closing/24);
     risk+=Math.max(0,78-futureGap)*weight+

@@ -95,8 +95,8 @@ with sync_playwright() as pw:
                     {...primarySlide,slideDY:-1},{},true,false,0,'stepovers',
                     {dribbling:96,agility:96})});
                 const staticNearest={x:x+dir*35,y:y-dir*35};
-                const staticBlocker={x:x+dir*55,y:y+dir*31,moveVX:0,moveVY:0};
-                const staticOffLane={x:x+dir*55,y:y-dir*31,moveVX:0,moveVY:0};
+                const staticBlocker={x:x+dir*70,y:y+dir*50,moveVX:0,moveVY:0};
+                const staticOffLane={x:x+dir*70,y:y-dir*50,moveVX:0,moveVY:0};
                 rows.push({team,teamDirection:dir,kind:'static-exit-cover-cpu',...run(team,staticNearest,staticBlocker,
                     true,false,.4,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
                 rows.push({team,teamDirection:dir,kind:'static-exit-cover-human',...run(team,staticNearest,staticBlocker,
