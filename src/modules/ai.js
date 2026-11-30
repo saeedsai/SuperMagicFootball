@@ -3308,7 +3308,7 @@ function keeperHighCrossPunchDecision(keeper,ball,players){
  const contactHeight=(63+diving*1.12)*(1-.15*fatigue);
  if(Math.hypot(ball.x-keeper.x,ball.y-keeper.y)>contactRadius||ball.z>contactHeight)return null;
  const activeOutfielder=q=>{
-  if(!q||q.keeper||q.t===keeper.t||q.down||!timerClear(q.stun)||!timerClear(q.slideTimer)||!timerClear(q.firstTouchControlTimer)||
+  if(!q||q.keeper||q.t===keeper.t||q.down||!timerClear(q.stun)||!timerClear(q.slideTimer)||
    !timerClear(q.shotImpactKnockdownPending)||!timerClear(q.shotImpactKnockdownTimer)||
    !timerClear(q.shotImpactRiseTimer)||q.action==='shotDown'||q.action==='shotGetUp'||
    ((q.action==='slide'||q.action==='hurt')&&(Number(q.actionTimer)||0)>0))return false;
@@ -3421,7 +3421,7 @@ function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
  const ballAtZ=Math.max(0,ball.z+ball.vz*horizon-250*horizon*horizon);
  for(const q of players){
   if(!q||q===keeper||q.keeper||q.t!==1-keeper.t||q.down||
-   !timerClear(q.stun)||!timerClear(q.slideTimer)||
+   !timerClear(q.stun)||!timerClear(q.slideTimer)||!timerClear(q.firstTouchControlTimer)||
    !timerClear(q.shotImpactKnockdownPending)||!timerClear(q.shotImpactKnockdownTimer)||
    !timerClear(q.shotImpactRiseTimer)||['shotDown','shotGetUp'].includes(q.action)||
    ((q.action==='slide'||q.action==='hurt')&&(Number(q.actionTimer)||0)>0))continue;
