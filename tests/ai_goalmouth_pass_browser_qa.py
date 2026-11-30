@@ -97,7 +97,7 @@ with sync_playwright() as pw:
     passOk,passTarget:g.ball.passTarget,mode:event.mode});
   }
 
-   return {rows,teams:SupermagicFootball.teams.length,
+   return {rows,readinessRows,teams:SupermagicFootball.teams.length,
     buttons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }""")
   assert result['teams']>=223,(kind,result)
