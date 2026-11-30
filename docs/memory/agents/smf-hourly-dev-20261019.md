@@ -10,6 +10,7 @@ Deliver player-facing football gameplay, counterplay, existing-player graphics, 
 - CPU keeper auto-distribution now uses the same turn-aware 180 ms immediate-release envelope as actual short/long outlet selection. Nearby downed, shot-recovering and retreating markers no longer force an early release; active closing threats and the 1.35-second maximum hold still trigger distribution.
 - .470 regression harness repair: isolated keeper_roll_slide_receiver.test.cjs now injects the production receiver-readiness helper required by extracted rollKeeper; no gameplay check was weakened.
 - Added mirrored actual-GameEngine Node and desktop/simulated-touch browser cases for downed, shot-down, retreating, closing and maximum-hold scenarios.
+- First .471 Node run: the two new CPU auto-release tests passed; two stale contracts failed (policy lacked the literal About-only label; keeper-roll source test still expected the old inline filter). Both contracts were updated to match the current release and shared readiness helper without weakening production checks.
 - .470 Modular QA #46384267093 and Census #46384267098 failed Node preflight only because the isolated slide-receiver test omitted the helper dependency. The same issue caused the unrelated Concept Hero QA job to fail; no concept-hero work was performed.
 - Previous dev: af401f1c57bd3f23200b4b3df53d73f81c1f290d. Main: d2e993472304110243ddaf39b751cb444bcbd627 (.463).
 

@@ -25,9 +25,19 @@ test('keeper roll chooses safer outlet when nearest receiver is tightly marked',
 test('keeper roll retains closest outlet when no defender is present',()=>{
  assert.ok(score(keeper,near,lane(near,[]))<score(keeper,far,lane(far,[])));
 });
-test('rollout filters downed and knocked-down receivers while keeping clear-lane fallback',()=>{
+test('rollout uses the shared receiver-readiness gate before safe-lane scoring',()=>{
  const section=source.slice(source.indexOf(' rollKeeper(p){'),source.indexOf('\n command(p,a)',source.indexOf(' rollKeeper(p){')));
- assert.match(section,/\.filter\(v=>v\.safe\.clear&&!v\.q\.down&&\(v\.q\.shotImpactKnockdownTimer\|\|0\)<=0\)/);
+ const readyStart=source.indexOf('function keeperDistributionReceiverReady(');
+ const readyEnd=source.indexOf('\nfunction keeperImmediateReleaseThreat(',readyStart);
+ const readiness=source.slice(readyStart,readyEnd);
+ assert.match(section,/keeperDistributionReceiverReady\(q,20\)/);
+ assert.match(section,/\.filter\(v=>v\.safe\.clear\)/);
+ assert.match(readiness,/receiver\.down/);
+ assert.match(readiness,/receiver\.stun/);
+ assert.match(readiness,/receiver\.slideTimer/);
+ assert.match(readiness,/receiver\.shotImpactKnockdownTimer/);
+ assert.match(readiness,/receiver\.shotImpactRiseTimer/);
+ assert.match(readiness,/receiver\.action==='shotDown'/);
  assert.match(section,/keeperOutletScore\(p,a\.landing,a\.safe\)/);
  assert.match(section,/if\(!receiver\)return false/);
  assert.match(section,/this\.ball\.passTarget=receiver\.src\.id/);
