@@ -2981,9 +2981,6 @@ class GameEngine{
   const backup=pending.backup;
   const backupAvailable=backup&&backup!==q&&this.players.includes(backup)&&
    lightningTargetReady(backup,p.t)&&distance(p,backup)<95;
-  const backupInJump=backupAvailable&&backup.action==='jump'&&Number.isFinite(backup.z)&&backup.z>=20;
-  const backupInSlide=backupAvailable&&backup.action==='slide'&&Number.isFinite(backup.actionTimer)&&backup.actionTimer>0&&
-   Number.isFinite(backup.z)&&backup.z<20;
   const backupCountered=!!(backupAvailable&&lightningDefenderCounters(backup,p));
   const startCounterpress=counter=>{
    const selectedHuman=counter&&typeof this.inControl==='function'&&this.inControl(counter.t)&&

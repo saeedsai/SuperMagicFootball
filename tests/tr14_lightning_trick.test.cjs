@@ -107,7 +107,7 @@ test('near defender gets slide, jump and facing+closing reads during the windup;
 });
 
 
-test('Lightning grounded reads show READ feedback on the marked target or CPU backup, not on jump/slide counters',()=>{
+test('Lightning resolver shows READ feedback on direct reads and every actual primary/backup JUMP or slide counter',()=>{
  for(const side of [0,1]){
   const sign=side===0?1:-1,direct=setup(side);
   assert.equal(trick.call(direct.g,direct.p),true);
@@ -131,7 +131,7 @@ test('Lightning grounded reads show READ feedback on the marked target or CPU ba
   for(const action of [{action:'jump',actionTimer:.3,z:20},{action:'slide',actionTimer:.2,z:0}]){
    const animation=setup(side);assert.equal(trick.call(animation.g,animation.p),true);
    Object.assign(animation.q,action);assert.equal(resolve.call(animation.g,animation.p),false);
-   assert.equal(animation.q.magicReadCueTimer||0,0,'JUMP/slide keeps its existing feedback');
+   assert.equal(animation.q.magicReadCueTimer,.48,'an active JUMP/slide counter receives the same resolver cue');
   }
  }
 });
