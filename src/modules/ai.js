@@ -873,7 +873,7 @@ function attackingThirdManRun(players,team,carrier,primaryRun,humanControlled=nu
  if(!active(carrier)||!active(primary))return null;
  const allies=players.filter(p=>active(p)&&p.t===team&&!p.keeper);
  const candidates=allies.filter(p=>p!==carrier&&p!==primary&&p!==humanControlled&&
-  !p.aiAssistTarget&&!p.aiGiveAndGoRun);
+  timerClear(p.firstTouchControlTimer)&&!p.aiAssistTarget&&!p.aiGiveAndGoRun);
  if(!candidates.length)return null;
  const defenders=players.filter(p=>active(p)&&p.t!==team);
  const dir=team===0?1:-1,primarySide=Math.sign(primaryPoint.y-carrier.y);

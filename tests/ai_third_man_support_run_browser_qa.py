@@ -60,6 +60,39 @@ with sync_playwright() as pw:
                     (row['target']['x']-row['primary']['x'])**2)**.5>=130,(kind,row)
         assert not errors,(kind,errors)
         page.screenshot(path=str(ROOT/'tests'/f'ai_third_man_support_run_{kind}.png'))
+        readiness_rows=page.evaluate("""() => {
+            const game=SupermagicFootball.game,rows=[];
+            for(const team of [0,1]){
+                game.init({home:0,away:1,mode:'quick',humans:0});
+                const dir=team===0?1:-1,carrier=game.player(team,3),primary=game.player(team,4),
+                    runner=game.player(team,5);
+                const field={x:150,y:155,w:2260.8,h:1220},x=field.x+field.w*.5,y=field.y+field.h*.5;
+                for(const player of game.players)if(![carrier,primary,runner].includes(player)){
+                    Object.assign(player,{down:true,stun:1.1,invuln:1.1,z:0,action:'idle',actionTimer:0});
+                }
+                Object.assign(carrier,{x,y,down:false,stun:0,invuln:0,z:0,action:'idle',actionTimer:0});
+                Object.assign(primary,{x:x+dir*40,y:y-110,homeY:y-112,down:false,stun:0,invuln:0,z:0,
+                    action:'run',actionTimer:0,moveVX:0,moveVY:0});
+                const sentinel={x:x+dir*12,y:y-40},expected={x:x+dir*245,y:y+176};
+                Object.assign(runner,{x:x+dir*20,y,homeY:y,down:false,stun:0,invuln:0,z:0,
+                    action:'run',actionTimer:0,moveVX:0,moveVY:0,firstTouchControlTimer:.16,
+                    aiAssistTarget:null,aiGiveAndGoRun:null,aiTimer:1,aiTarget:{...sentinel}});
+                Object.assign(game.ball,{owner:carrier,x,y,z:0,vx:0,vy:0,vz:0,pass:false,shot:null,strike:null});
+                game.clock=5;game.driveAI(runner,1/60);
+                const settlingTarget=runner.aiTarget?{x:runner.aiTarget.x,y:runner.aiTarget.y}:null;
+                runner.firstTouchControlTimer=0;runner.aiTimer=0;runner.aiTarget=null;
+                game.driveAI(runner,1/60);
+                const readyTarget=runner.aiTarget?{x:runner.aiTarget.x,y:runner.aiTarget.y}:null;
+                rows.push({team,settlingTarget,readyTarget,sentinel,expected});
+            }
+            return {rows,buttons:document.querySelectorAll('[data-act="pass"],[data-act="shoot"],[data-act="dribble"],[data-act="jump"]').length};
+        }""")
+        assert readiness_rows['buttons']==4,(kind,readiness_rows)
+        for row in readiness_rows['rows']:
+            assert row['settlingTarget']==row['sentinel'],(kind,row,'settling runner must retain its fallback target')
+            assert row['readyTarget']==row['expected'],(kind,row,'runner becomes eligible immediately after first touch settles')
+        assert not errors,(kind,errors)
+        print('PASS',kind,'third-man first-touch readiness and recovery; four actions unchanged',flush=True)
         momentum_rows=page.evaluate("""() => {
             const game=SupermagicFootball.game,rows=[];
             for(const team of [0,1]){

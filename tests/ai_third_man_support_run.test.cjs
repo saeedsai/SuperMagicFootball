@@ -243,3 +243,21 @@ test('third-man arrival uses live runner momentum before projecting a closing de
   assert.notDeepEqual(stationary?.target,target,'stationary arrival gives the turning marker enough time to screen the nominal pocket for team '+team);
  }
 });
+
+test('third-man support excludes first-touch settling runners and restores eligibility when control clears',async()=>{
+ const {AI}=await loadModules();
+ for(const team of [0,1]){
+  const {carrier,primary,third,dir,primaryRun}=fixture(team);
+  third.firstTouchControlTimer=.16;
+  assert.equal(AI.attackingThirdManRun([carrier,primary,third],team,carrier,primaryRun,null,bounds),null,
+   'a settling-only third runner must not be assigned for team '+team);
+  const ready=player('ready-'+team,team,carrier.x+dir*15,carrier.y+30);
+  const alternative=AI.attackingThirdManRun([carrier,primary,third,ready],team,carrier,primaryRun,null,bounds);
+  assert.equal(alternative?.runner,ready,
+   'a ready alternative can take the third-man role while the nearer player is settling for team '+team);
+  third.firstTouchControlTimer=0;
+  const recovered=AI.attackingThirdManRun([carrier,primary,third],team,carrier,primaryRun,null,bounds);
+  assert.equal(recovered?.runner,third,
+   'the original player becomes eligible immediately after the timer clears for team '+team);
+ }
+});
