@@ -2016,7 +2016,12 @@ class GameEngine{
   }
   if(p.aiLightningThreat!==threat){p.aiLightningThreat=threat;p.aiLightningReaction=Math.max(0,Number(reactionSeconds)||0);}
   p.aiLightningReaction=Math.max(0,(p.aiLightningReaction||0)-Math.max(0,dt||0));
-  if(p.aiLightningReaction<=1e-9){p.aiLightningReaction=Infinity;return this.jump(p);}
+  if(p.aiLightningReaction<=1e-9){
+   p.aiLightningReaction=Infinity;
+   const jumped=this.jump(p);
+   if(jumped)p.magicReadCueTimer=Math.max(Number(p.magicReadCueTimer)||0,.48);
+   return jumped;
+  }
   return false;
  }
  reactToFireballTrick(p,dt,reactionSeconds){

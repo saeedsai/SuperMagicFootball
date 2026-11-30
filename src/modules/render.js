@@ -269,7 +269,8 @@ function drawShotWeaknessCue(ctx,p,reducedFlash=false){
 }
 function drawMagicReadCue(ctx,p,reducedFlash=false,logicalScale=1,viewSide=1){
  const remaining=Math.max(0,Number(p?.magicReadCueTimer)||0);
- if(remaining<=0||p?.preview||p?.stun>0||p?.down||p?.z>18)return;
+ const activeJumpCounter=(p?.action==='jump'||p?.action==='doubleJump')&&Number(p?.actionTimer)>0;
+ if(remaining<=0||p?.preview||p?.stun>0||p?.down||(p?.z>18&&!activeJumpCounter))return;
  const fade=Math.min(1,remaining/.12),scale=Math.max(.12,Math.min(3,Number(logicalScale)||1));
  const side=Number(viewSide)<0?-1:1;
  ctx.save();ctx.globalAlpha=(reducedFlash?.68:.86)*fade;

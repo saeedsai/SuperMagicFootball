@@ -25,7 +25,7 @@ with sync_playwright() as pw:
    for(const side of [0,1])for(const hz of [30,60,120]){
     const caster=roster.find(p=>p.t===1-side&&!p.keeper),cpu=roster.find(p=>p.t===side&&!p.keeper&&p!==caster);
     Object.assign(cpu,{t:side,keeper:false,x:640+(side===0?40:-40),y:360,z:0,stun:0,action:'run',actionTimer:0,
-     aiLightningThreat:null,aiLightningReaction:0});
+     aiLightningThreat:null,aiLightningReaction:0,magicReadCueTimer:0});
     Object.assign(caster,{t:1-side,x:640+(side===0?-40:40),y:360,
      lightningPending:{remaining:.32,target:cpu}});
     g.players=[caster,cpu];let warning=.32,frames=0;
@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     }
     let z=cpu.z,vz=cpu.vz,left=warning;
     while(left>1e-9){const dt=Math.min(1/hz,left);z+=vz*dt;vz-=1080*dt;left-=dt;}
-    cases.push({side,hz,frames,z:cpu.z,zAtResolve:z,action:cpu.action,warning,
+    cases.push({side,hz,frames,z:cpu.z,zAtResolve:z,action:cpu.action,cueTimer:cpu.magicReadCueTimer||0,warning,
      distance:Math.hypot(caster.x-cpu.x,caster.y-cpu.y)});
    }
    const backupCases=[];
@@ -71,7 +71,8 @@ with sync_playwright() as pw:
     const event=g.events.at(-1);
     if(backup.action!=='jump'||z<20||target.stun!==0||event?.countered!==true)
      throw Error('Lightning CPU backup failed to counter at '+fps+' Hz on side '+side+': '+JSON.stringify({z,action:backup.action,stun:target.stun,event}));
-    backupCases.push({side,fps,frames,z,targetWasMarked:true,countered:event.countered});
+    if(!(backup.magicReadCueTimer>=.48))throw Error('Successful Lightning backup JUMP did not show READ cue '+JSON.stringify({side,fps,cue:backup.magicReadCueTimer}));
+    backupCases.push({side,fps,frames,z,cueTimer:backup.magicReadCueTimer,targetWasMarked:true,countered:event.countered});
    }
    return {cases,backupCases,actionButtons:document.querySelectorAll('#touchButtons button[data-act]').length};
   }''')
@@ -79,6 +80,7 @@ with sync_playwright() as pw:
   for case in result['cases']:
    assert case['distance']<95,(label,'Lightning warning fixture must stay inside the real cast radius',case)
    assert case['action']=='jump' and case['warning']>0,(label,'CPU failed to start its timely Lightning evasion',case)
+   assert case['cueTimer']>=.48,(label,'successful Lightning JUMP must show the READ cue while airborne',case)
    assert case['zAtResolve']>=20,(label,'CPU jump did not reach Lightning airborne-counter height before impact',case)
   assert result['actionButtons']==4,(label,'four-button grammar changed',result)
   assert not errors,(label,errors)

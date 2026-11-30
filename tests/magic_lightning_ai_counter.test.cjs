@@ -30,7 +30,7 @@ const react=method('reactToLightningTrick',{distance,lightningDefenderCounters,l
 function setup(side=0,patch={}){
  const caster={t:1-side,keeper:false,x:1080,y:620,lightningPending:null};
  const cpu={t:side,x:1120,y:620,z:0,stun:0,action:'run',actionTimer:0,
-  aiLightningThreat:null,aiLightningReaction:0,src:{id:'cpu',jumping:70},...patch};
+  aiLightningThreat:null,aiLightningReaction:0,magicReadCueTimer:0,src:{id:'cpu',jumping:70},...patch};
  caster.lightningPending={remaining:.32,target:cpu};
  let jumps=0;const game={players:[caster,cpu],jump(p){jumps++;p.z=48;p.action='jump';p.actionTimer=.5;return true;}};
  return{game,caster,cpu,jumps:()=>jumps};
@@ -47,6 +47,7 @@ test('CPU reacts to the named Lightning warning at its existing difficulty timin
   const expected=level.reaction<.32;
   assert.equal(jumps()>0,expected,`${level.name}, team ${side}, ${hz}Hz`);
   assert.equal(cpu.z>20,expected,`${level.name} uses the existing Jump counter`);
+  assert.equal((Number(cpu.magicReadCueTimer)||0)>.0,expected,`${level.name}, team ${side}, ${hz}Hz: READ cue follows only a successful JUMP`);
  }
 });
 
@@ -89,6 +90,7 @@ test('A selected human Lightning marker keeps control while a ready CPU teammate
   assert.ok(remaining>0,'backup starts before the warning expires');
   assert.equal(target.action,'idle','the selected human retains direct control');
   assert.equal(jumps,1);
+  assert.ok(backup.magicReadCueTimer>=.48,'the successful CPU backup receives the visible READ cue');
  }
 });
 test('Lightning backup yields when the selected human has already started an effective counter',()=>{
@@ -106,6 +108,7 @@ test('Lightning backup yields when the selected human has already started an eff
   let jumps=0;const game={players:[caster,target,backup],jump(){jumps++;return true;}};
   assert.equal(react.call(game,backup,1/60,.08),false);
   assert.equal(jumps,0);
+  assert.equal(Number(backup.magicReadCueTimer)||0,0,'an already-effective human counter suppresses a duplicate CPU cue');
  }
 });
 test('DriveAI dispatches the CPU response through the existing difficulty profile and controls remain unchanged',()=>{
@@ -132,5 +135,33 @@ test('Lightning CPU backup inherits the warning when the selected human begins a
   assert.equal(backup.action,'jump','ready CPU teammate inherits the warning on side '+side);
   assert.equal(target.action,'jump','selected human keeps their incomplete jump animation');
   assert.equal(jumps,1);
+  assert.ok(backup.magicReadCueTimer>=.48,'the successful backup jump receives the READ cue');
  }
+});
+
+
+test('Lightning READ cue is emitted only after a successful JUMP dispatch',()=>{
+ const successful=setup();
+ assert.equal(react.call(successful.game,successful.cpu,0,0),true);
+ assert.equal(successful.cpu.magicReadCueTimer,.48);
+ const failed=setup();failed.game.jump=()=>false;
+ assert.equal(react.call(failed.game,failed.cpu,0,0),false);
+ assert.equal(Number(failed.cpu.magicReadCueTimer)||0,0);
+});
+
+test('the existing READ cue remains visible during an active airborne JUMP but not unrelated airborne states',()=>{
+ const render=fs.readFileSync('src/modules/render.js','utf8');
+ const start=render.indexOf('function drawMagicReadCue('),end=start<0?-1:render.indexOf(String.fromCharCode(10)+'}',start)+2;
+ assert.ok(start>=0&&end>start,'extract the production READ cue renderer');
+ const draw=vm.runInNewContext('('+render.slice(start,end)+')');
+ const labels=[],ctx={save(){},restore(){},beginPath(){},ellipse(){},stroke(){},translate(){},scale(){},
+  strokeText(value){labels.push(value);},fillText(){}};
+ draw(ctx,{magicReadCueTimer:.48,action:'jump',actionTimer:.5,z:48},false,1,1);
+ assert.ok(labels.includes('READ!'),'active airborne JUMP keeps the player-facing read label');
+ labels.length=0;
+ draw(ctx,{magicReadCueTimer:.48,action:'run',actionTimer:0,z:48},false,1,1);
+ assert.equal(labels.length,0,'unrelated airborne states keep the grounded cue suppression');
+ labels.length=0;
+ draw(ctx,{magicReadCueTimer:.48,action:'doubleJump',actionTimer:.5,z:62},false,1,1);
+ assert.ok(labels.includes('READ!'),'active double jump keeps the read label');
 });
