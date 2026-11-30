@@ -3140,11 +3140,10 @@ class GameEngine{
   if(!p||this.ball.owner!==p||p.keeper||p.stun>0||p.trickCd>0||(p.dribbleCooldown||0)>0||p.fatigue>.92||p.breath<.65)return false;
   const style=dribbleStyle(p.src.dribbleType),timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
   const opponents=this.players.filter(q=>{
-   if(q.t===p.t||q.keeper||!(q.stun<=0)||!(q.z<25))return false;
-   if(!byAI)return true;
-   // CPU style duels use the nearest defender who can still contest the move.
-   // Keep active slides as threats, but ignore downed/invulnerable/recovery states.
-   return !q.down&&timerClear(q.invuln)&&
+   if(q.t===p.t||q.keeper||!(q.stun<=0)||!(q.z<25)||q.down)return false;
+   // Human and CPU tricks share the nearest genuinely contestable rival.
+   // Active slides remain threats; invulnerable and recovery-state players do not.
+   return timerClear(q.invuln)&&
     timerClear(q.shotImpactKnockdownPending)&&timerClear(q.shotImpactKnockdownTimer)&&
     timerClear(q.shotImpactRiseTimer)&&q.action!=='shotDown'&&q.action!=='shotGetUp'&&
     !(q.action==='hurt'&&(Number(q.actionTimer)||0)>0);

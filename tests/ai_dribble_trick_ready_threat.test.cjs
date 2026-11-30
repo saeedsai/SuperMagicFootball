@@ -59,15 +59,30 @@ test('CPU still respects the nearest active defender and an active slide remains
   assert.ok(slide.yDelta>0,JSON.stringify({team,slide}));
  }
 });
-test('when no ready rival exists the CPU uses the existing uncontested trick path, while human targeting is unchanged',()=>{
+test('human and CPU tricks ignore unavailable nearest rivals but retain active alternatives',()=>{
+ const unavailable=[['downed',{down:true}],['invulnerable',{invuln:.4}],['shot-down',{action:'shotDown',actionTimer:.3}],
+  ['getting-up',{action:'shotGetUp',actionTimer:.3}],['hurt-recovery',{action:'hurt',actionTimer:.3}],
+  ['pending-impact',{shotImpactKnockdownPending:.3}],['impact-knockdown',{shotImpactKnockdownTimer:.3}],
+  ['impact-rise',{shotImpactRiseTimer:.3}]];
  for(const team of [0,1]){
-  const free=attempt(team,{nearestPatch:{down:true},farPatch:{down:true}});
-  assert.equal(free.event.success,true,JSON.stringify({team,free}));
-  assert.equal(free.owner,true,JSON.stringify({team,free}));
-  const human=attempt(team,{nearestPatch:{down:true},byAI:false});
-  assert.equal(human.event.ai,false,JSON.stringify({team,human}));
-  assert.equal(human.event.success,false,JSON.stringify({team,human}));
-  assert.ok(human.yDelta>0,JSON.stringify({team,human}));
+  const dir=team===0?1:-1;
+  for(const [name,patch] of unavailable){
+   const human=attempt(team,{nearestPatch:patch,byAI:false});
+   assert.equal(human.event.ai,false,JSON.stringify({team,name,human}));
+   assert.equal(human.event.success,true,JSON.stringify({team,name,human}));
+   assert.ok(human.yDelta<0,JSON.stringify({team,name,human}));
+   assert.equal(human.owner,true,JSON.stringify({team,name,human}));
+  }
+  const freeCpu=attempt(team,{nearestPatch:{down:true},farPatch:{down:true}});
+  assert.equal(freeCpu.event.success,true,JSON.stringify({team,freeCpu}));
+  assert.equal(freeCpu.owner,true,JSON.stringify({team,freeCpu}));
+  const freeHuman=attempt(team,{nearestPatch:{down:true},farPatch:{down:true},byAI:false});
+  assert.equal(freeHuman.event.ai,false,JSON.stringify({team,freeHuman}));
+  assert.equal(freeHuman.event.success,true,JSON.stringify({team,freeHuman}));
+  assert.ok(freeHuman.yDelta*dir>0,JSON.stringify({team,freeHuman}));
+  const activeHuman=attempt(team,{byAI:false});
+  assert.equal(activeHuman.event.success,false,JSON.stringify({team,activeHuman}));
+  assert.ok(activeHuman.yDelta>0,JSON.stringify({team,activeHuman}));
  }
 });
 

@@ -59,6 +59,19 @@ with sync_playwright() as pw:
                 rows.push({team,kind:'active',...run(team)});
                 rows.push({team,kind:'no-ready-rival',...run(team,{down:true},{down:true})});
                 rows.push({team,kind:'human-legacy',...run(team,{down:true},{},false)});
+                const unavailableHuman=[
+                    ['human-invulnerable',{invuln:.4}],
+                    ['human-shot-down',{action:'shotDown',actionTimer:.3}],
+                    ['human-getting-up',{action:'shotGetUp',actionTimer:.3}],
+                    ['human-hurt-recovery',{action:'hurt',actionTimer:.3}],
+                    ['human-pending-impact',{shotImpactKnockdownPending:.3}],
+                    ['human-impact-knockdown',{shotImpactKnockdownTimer:.3}],
+                    ['human-impact-rise',{shotImpactRiseTimer:.3}]
+                ];
+                for(const [name,patch] of unavailableHuman)
+                    rows.push({team,kind:name,...run(team,patch,{},false)});
+                rows.push({team,kind:'human-active',...run(team,{}, {},false)});
+                rows.push({team,kind:'human-no-ready-rival',...run(team,{down:true},{down:true},false)});
                 rows.push({team,kind:'multi-defender-lane',...run(team,{moveVY:-dir*220},{moveVY:-dir*300},true,true)});
                 rows.push({team,kind:'human-multi-defender',...run(team,{moveVY:-dir*220},{moveVY:-dir*300},false,true)});
                 rows.push({team,kind:'residual-stationary-read',...run(team,{}, {},true,true,.632,'rainbow',{dribbling:95,agility:90},{defence:80,aggression:80})});
@@ -88,7 +101,7 @@ with sync_playwright() as pw:
         }""")
         assert result['buttons']==4,(kind,result)
         assert result['canonicalTeams']==223,(kind,result)
-        assert len(result['rows'])==32,(kind,result)
+        assert len(result['rows'])==50,(kind,result)
         for row in result['rows']:
             assert row['attempted'],(kind,row)
             if row['kind'] in ('downed','invulnerable','shot-down'):
@@ -97,8 +110,14 @@ with sync_playwright() as pw:
                 assert row['ai'] is True and row['success'] is False and row['yDelta']>0,(kind,row)
             elif row['kind']=='no-ready-rival':
                 assert row['ai'] is True and row['success'] is True and row['owner'],(kind,row)
-            elif row['kind']=='human-legacy':
+            elif row['kind'] in ('human-legacy','human-invulnerable','human-shot-down','human-getting-up',
+                    'human-hurt-recovery','human-pending-impact','human-impact-knockdown','human-impact-rise'):
+                assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']<0,(kind,row)
+            elif row['kind']=='human-active':
                 assert row['ai'] is False and row['success'] is False and row['yDelta']>0,(kind,row)
+            elif row['kind']=='human-no-ready-rival':
+                direction=1 if row['team']==0 else -1
+                assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']*direction>0,(kind,row)
             elif row['kind']=='multi-defender-lane':
                 direction=1 if row['team']==0 else -1
                 assert row['ai'] is True and row['success'] is False and row['owner'] and row['yDelta']*direction<0,(kind,row)
@@ -120,6 +139,6 @@ with sync_playwright() as pw:
             elif row['kind'] in ('primary-slide-expired','primary-slide-away'):
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']>0,(kind,row)
         assert not errors,(kind,errors)
-        print('PASS',kind,'CPU active-threat duel, escape-side selection, human compatibility, 223 teams and four actions',flush=True)
+        print('PASS',kind,'CPU/human active-threat duel, escape-side selection, 223 teams and four actions',flush=True)
         ctx.close()
     browser.close()
