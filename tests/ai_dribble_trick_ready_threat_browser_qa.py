@@ -52,7 +52,7 @@ with sync_playwright() as pw:
             };
             const rows=[];
             for(const team of [0,1]){
-                const dir=team===0?1:-1;
+                const dir=team===0?1:-1,x=field.x+field.w*.5,y=field.y+field.h*.5;
                 rows.push({team,kind:'downed',...run(team,{down:true})});
                 rows.push({team,kind:'invulnerable',...run(team,{invuln:.4})});
                 rows.push({team,kind:'shot-down',...run(team,{action:'shotDown',actionTimer:.3})});
@@ -105,6 +105,15 @@ with sync_playwright() as pw:
                     false,false,.9,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
                 rows.push({team,teamDirection:dir,kind:'static-offlane-cover-cpu',...run(team,staticNearest,staticOffLane,
                     true,false,.4,'lightningCut',{dribbling:95,agility:95},{defence:1,aggression:1})});
+                const strongCarrier={dribbling:95,agility:95},weakPrimary={defence:1,aggression:1};
+                rows.push({team,kind:'primary-static-exit',...run(team,{}, {down:true},
+                    true,false,0,'stepovers',strongCarrier,weakPrimary)});
+                rows.push({team,kind:'primary-closing-exit',...run(team,{moveVY:300},{down:true},
+                    true,false,0,'stepovers',strongCarrier,weakPrimary)});
+                rows.push({team,kind:'primary-retreating-exit',...run(team,{moveVY:-300},{down:true},
+                    true,false,0,'stepovers',strongCarrier,weakPrimary)});
+                rows.push({team,kind:'primary-human-closing-exit',...run(team,{moveVY:300},{down:true},
+                    false,false,0,'stepovers',strongCarrier,weakPrimary)});
             }
             return {rows,buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
                 canonicalTeams:SupermagicFootball.teams.filter(team=>
@@ -112,7 +121,7 @@ with sync_playwright() as pw:
         }""")
         assert result['buttons']==4,(kind,result)
         assert result['canonicalTeams']==223,(kind,result)
-        assert len(result['rows'])==58,(kind,result)
+        assert len(result['rows'])==66,(kind,result)
         for row in result['rows']:
             assert row['attempted'],(kind,row)
             if row['kind'] in ('downed','invulnerable','shot-down'):
@@ -157,6 +166,12 @@ with sync_playwright() as pw:
                 assert row['ai'] is False and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
             elif row['kind']=='static-offlane-cover-cpu':
                 assert row['ai'] is True and row['success'] is True and row['owner'] and row['yDelta']*row['teamDirection']>0,(kind,row)
+            elif row['kind'] in ('primary-static-exit','primary-retreating-exit'):
+                assert row['ai'] is True and row['owner'] and row['yDelta']>0,(kind,row)
+            elif row['kind']=='primary-closing-exit':
+                assert row['ai'] is True and row['owner'] and row['yDelta']<0,(kind,row)
+            elif row['kind']=='primary-human-closing-exit':
+                assert row['ai'] is False and row['owner'] and row['yDelta']>0,(kind,row)
         assert not errors,(kind,errors)
         print('PASS',kind,'CPU/human active-threat duel, escape-side selection, 223 teams and four actions',flush=True)
         ctx.close()

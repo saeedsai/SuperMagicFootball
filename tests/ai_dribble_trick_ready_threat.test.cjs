@@ -200,3 +200,24 @@ test('AI-DRIBBLE-STATIC-EXIT-COVER-01: a stationary second marker occupying the 
   assert.ok(offLaneCpu.yDelta*dir>0,JSON.stringify({team,offLaneCpu}));
  }
 });
+
+
+test('AI-DRIBBLE-PRIMARY-CLOSING-EXIT-READ-01: CPU redirects from a lone primary closing its preferred exit without double-counting passive pressure',()=>{
+ for(const team of [0,1]){
+  const common={farPatch:{down:true},carrierSrcPatch:{dribbling:95,agility:95},
+   nearestSrcPatch:{defence:1,aggression:1},random:0};
+  const stationary=attempt(team,common);
+  assert.equal(stationary.event.success,true,JSON.stringify({team,stationary}));
+  assert.ok(stationary.yDelta>0,JSON.stringify({team,stationary}));
+  assert.equal(stationary.owner,true,JSON.stringify({team,stationary}));
+  const retreating=attempt(team,{...common,nearestPatch:{moveVY:-300}});
+  assert.ok(retreating.yDelta>0,JSON.stringify({team,retreating}));
+  const closing=attempt(team,{...common,nearestPatch:{moveVY:300}});
+  assert.equal(closing.event.ai,true,JSON.stringify({team,closing}));
+  assert.ok(closing.yDelta<0,JSON.stringify({team,closing}));
+  assert.equal(closing.owner,true,JSON.stringify({team,closing}));
+  const human=attempt(team,{...common,nearestPatch:{moveVY:300},byAI:false});
+  assert.equal(human.event.ai,false,JSON.stringify({team,human}));
+  assert.ok(human.yDelta>0,JSON.stringify({team,human}));
+ }
+});
