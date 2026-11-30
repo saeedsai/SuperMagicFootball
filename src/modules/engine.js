@@ -3373,7 +3373,11 @@ class GameEngine{
    .map(q=>{
     // Lead along the receiver's bounded Agility-limited turn, not stale straight-line momentum.
     // Reuse this exact projection for both corridor safety and the eventual ground-roll launch.
-    const lead=supportRunReceiverLead(q,.14,35);
+    const lead=Number.isFinite(q.moveVX)&&Number.isFinite(q.moveVY)?
+     supportRunReceiverLead(q,.14,35):{
+      x:Number.isFinite(q.moveVX)?clamp(q.moveVX*.14,-35,35):0,
+      y:Number.isFinite(q.moveVY)?clamp(q.moveVY*.14,-35,35):0
+     };
     const landing={x:q.x+lead.x,y:q.y+lead.y};
     return {q,landing,lead,safe:this.keeperPassingLane(p,landing,480,0)};
    })
