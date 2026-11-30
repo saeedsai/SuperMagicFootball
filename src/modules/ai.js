@@ -658,9 +658,23 @@ function defensiveFirstTouchSlide(defender,carrier,baseSpeed=0){
  const speedFloor=Number.isFinite(baseSpeed)&&baseSpeed>0?baseSpeed*.68:150;
  if(defenderSpeed<speedFloor)return false;
  const ux=dx/range,uy=dy/range;
- const heading=(defenderVX*ux+defenderVY*uy)/defenderSpeed;
- if(heading<.72)return false;
- const relativeClosing=(defenderVX-carrierVX)*ux+(defenderVY-carrierVY)*uy;
+ const inputX=Number.isFinite(defender.dx)?defender.dx:0;
+ const inputY=Number.isFinite(defender.dy)?defender.dy:0;
+ const inputLength=Math.hypot(inputX,inputY);
+ const liveSteering=inputLength>=.15;
+ // Live input defines the intended slide arc. Project the run-up through the
+ // same bounded Agility turn used by press selection; average velocity measures
+ // whether that turn can close before the first-touch window ends.
+ const headingX=liveSteering?inputX/inputLength:defenderVX/defenderSpeed;
+ const headingY=liveSteering?inputY/inputLength:defenderVY/defenderSpeed;
+ if(headingX*ux+headingY*uy<.72)return false;
+ let closingVX=defenderVX,closingVY=defenderVY;
+ if(liveSteering){
+  const turned=carrierTurnAwareVelocity(defender,defenderVX,defenderVY,.12);
+  closingVX=(defenderVX+turned.x)*.5;
+  closingVY=(defenderVY+turned.y)*.5;
+ }
+ const relativeClosing=(closingVX-carrierVX)*ux+(closingVY-carrierVY)*uy;
  const rawAgility=defender.src?.agility;
  const parsedAgility=typeof rawAgility==='number'?rawAgility:
   typeof rawAgility==='string'&&rawAgility.trim()!==''?Number(rawAgility):NaN;
@@ -668,13 +682,8 @@ function defensiveFirstTouchSlide(defender,carrier,baseSpeed=0){
  // Average Agility preserves the 85-unit read; elite readers need less relative
  // closure, while low-Agility defenders require a clearer first-touch opening.
  const closingThreshold=Math.max(70,Math.min(100,85+(50-agility)*.3));
- return Number.isFinite(relativeClosing)&&relativeClosing>=closingThreshold;
+ return relativeClosing>=closingThreshold;
 }
-
-// When the opponent attacks from a wide final-third byline, reserve the second
-// defender for the central cutback lane instead of mirroring the primary press.
-// The point stays behind the carrier in the opponent's attack direction and
-// moves a bounded portion of the way toward the pitch centre.
 function defensiveCutbackCoverTarget(team,carrier,bounds,players=null){
  if((team!==0&&team!==1)||!carrier||carrier.t!==1-team||carrier.keeper||
   !Number.isFinite(carrier.x)||!Number.isFinite(carrier.y)||!bounds||typeof bounds!=='object')return null;

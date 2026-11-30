@@ -75,6 +75,32 @@ with sync_playwright() as pw:
                 const ball={owner:carrier,x:carrier.x-dir*17,y:carrier.y+20,z:12};
                 return game.defensiveTackleSlideBallSideRead(defender,carrier,ball,200);
             };
+            const firstTouchTurnRead=(team,agility,steering='toward',retreating=false,movementAngle=100)=>{
+                const match=new game.constructor({halfSeconds:120});
+                match.init({home:0,away:1,mode:'quick',humans:0});
+                match.matchState='play';match.clock=2;
+                const dir=team===0?1:-1,defender=match.player(team,3),carrier=match.player(1-team,3);
+                for(const q of match.players)if(q!==defender&&q!==carrier&&!q.keeper){q.down=true;q.stun=1;q.z=0;}
+                const angle=movementAngle*Math.PI/180;
+                Object.assign(defender,{x:1000,y:700,z:0,down:false,stun:0,invuln:0,cd:0,
+                    action:'idle',actionTimer:0,slideTimer:0,aiTimer:0,aiTarget:null,aiAssistTarget:null,
+                    moveVX:dir*220*Math.cos(angle),moveVY:220*Math.sin(angle),
+                    dx:steering==='toward'?dir:steering==='backward'?-dir:steering==='invalid'?NaN:0,
+                    dy:0,face:dir});
+                defender.src={...(defender.src||{}),agility,speedRating:50,defence:85,aggression:85};
+                Object.assign(carrier,{x:1000+dir*80,y:700,z:0,down:false,stun:0,invuln:0,
+                    action:'idle',actionTimer:0,moveVX:retreating?dir*160:0,moveVY:0,dx:0,dy:0,
+                    firstTouchControlTimer:.16,firstTouchPressure:.8,hideBallTimer:0});
+                carrier.src={...(carrier.src||{}),dribbling:50,agility:50};
+                Object.assign(match.ball,{owner:carrier,x:carrier.x-dir*17,y:carrier.y+20,z:12,
+                    vx:0,vy:0,vz:0,pass:false,passTarget:null,shot:null,strike:null,ordinaryShot:false,
+                    attacker:carrier.t,lastTouchTeam:carrier.t});
+                match.playerSpeed=()=>200;
+                const calls=[];match.tackle=(p,slide)=>{calls.push({slide:!!slide,player:p.src?.id});return true;};
+                const originalRandom=Math.random;Math.random=()=>0;
+                try{match.driveAI(defender,1/60);}finally{Math.random=originalRandom;}
+                return calls.some(call=>call.slide);
+            };
             const profile=(defence,aggression,fatigue=0)=>({fatigue,src:{
                 id:'slide-profile-'+defence+'-'+aggression,role:'DF',defence,aggression
             }});
@@ -100,6 +126,12 @@ with sync_playwright() as pw:
                     neutral:slideTurnRead(team,1,'neutral'),invalidInput:slideTurnRead(team,1,'invalid'),
                     missingAgility:slideTurnRead(team,undefined)
                 }])),
+                firstTouchTurnReads:Object.fromEntries([0,1].map(team=>[team,{
+                    elite:firstTouchTurnRead(team,100),average:firstTouchTurnRead(team,50),low:firstTouchTurnRead(team,1),
+                    backward:firstTouchTurnRead(team,100,'backward'),neutral:firstTouchTurnRead(team,100,'neutral'),
+                    invalid:firstTouchTurnRead(team,100,'invalid'),retreating:firstTouchTurnRead(team,100,'toward',true),
+                    missing:firstTouchTurnRead(team,undefined)
+                }])),
                 buttons:document.querySelectorAll('#touchButtons button[data-act]').length,
                 teams:canonicalTeams};
         }""")
@@ -120,6 +152,10 @@ with sync_playwright() as pw:
             assert not read['high'] and not read['average'],(kind,team,read)
             assert read['low'] and read['neutral'] and read['invalidInput'],(kind,team,read)
             assert not read['missingAgility'],(kind,team,read)
+        for team,read in result['firstTouchTurnReads'].items():
+            assert read['elite'],(kind,'high-Agility live turn should reach the first-touch slide window',team,read)
+            for key in ('average','low','backward','neutral','invalid','retreating','missing'):
+                assert not read[key],(kind,'conservative first-touch slide fallback',team,key,read)
         for team,read in result['slideAgility'].items():
             assert read['elite']['y']<read['average']['y']<read['low']['y'],(kind,team,read)
             direction=1 if int(team)==0 else -1

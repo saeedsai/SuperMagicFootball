@@ -489,10 +489,10 @@ with sync_playwright() as pw:
      for(const q of g.players)if(q!==receiver&&q!==primary&&q!==support&&!q.keeper){q.down=true;q.stun=1;q.z=0;}
      Object.assign(receiver,{x:receiverX,y,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:0,moveVY:0,slideTimer:0});
-     // Match the Node regression's real projected pass-cover point: start 55
-     // units behind it. An aligned +dir turn enters the 44-unit radius; a
-     // perpendicular turn remains outside and leaves the second defender covering.
-     const coverX=ballX+dir*177.12;
+     // Match the Node regression's projected pass-cover point (140.4 units
+     // down the pass lane): start 55 units behind it. An aligned +dir turn
+     // enters the 44-unit radius; a perpendicular turn leaves the second defender covering.
+     const coverX=ballX+dir*140.4;
      Object.assign(primary,{x:coverX-dir*55,y:y+12.6,z:0,down:false,stun:0,action:'idle',actionTimer:0,
       moveVX:dir*100,moveVY:0,dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null,
       aiAssistTarget:null,cd:1});

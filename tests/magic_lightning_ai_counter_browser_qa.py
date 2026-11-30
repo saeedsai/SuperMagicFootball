@@ -92,6 +92,8 @@ with sync_playwright() as pw:
     const dir=side===0?1:-1;
     Object.assign(caster,{x:640,y:360,dx:dir,dy:0,face:dir,z:0,stun:0,fatigue:0,magicReadyAt:0,lightningPending:null});
     caster.src={...caster.src,role:'FW',magicTrick:'lightning',statsVerified:true,dribbling:85};
+    // Lightning requires a verified FW tier; match the complete six-stat profile above.
+    for(const key of ['shootAccuracy','shootPower','dribbling','speedRating','agility','heading'])caster.src[key]=85;
     Object.assign(target,{x:640+dir*50,y:360,z:action==='jump'?48:0,stun:0,down:false,invuln:0,action,actionTimer:.3,
      face:-dir,dx:-dir,dy:0,moveVX:-dir*120,moveVY:0,shotImpactKnockdownPending:0,shotImpactKnockdownTimer:0,shotImpactRiseTimer:0,
      magicReadCueTimer:0,magicReadCounterpressTimer:0});

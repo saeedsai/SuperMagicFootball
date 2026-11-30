@@ -219,3 +219,39 @@ test('CPU exposed-ball slide lead respects carrier Agility without changing huma
   assert.ok(Math.abs(elitePoke.y-lowPoke.y)<1e-12,'ordinary PASS pokes keep their 55 ms lead');
  }
 });
+
+test('first-touch SHOOT-slide projects an Agility-limited live turn without manufacturing low-skill reads',()=>{
+ for(const dir of [1,-1]){
+  const defendingTeam=dir===1?0:1;
+  const decide=(agility,steering='toward',carrierVelocity=0,movementAngle=100)=>{
+   const angle=movementAngle*Math.PI/180;
+   const defender=player(defendingTeam,1000,700,{
+    moveVX:dir*220*Math.cos(angle),moveVY:220*Math.sin(angle),
+    dx:steering==='toward'?dir:steering==='away'?-dir:steering==='invalid'?NaN:0,
+    dy:0,face:dir,src:{agility}
+   });
+   const carrier=player(1-defendingTeam,1000+dir*80,700,{
+    moveVX:dir*carrierVelocity,moveVY:0,firstTouchControlTimer:.16,firstTouchPressure:.8
+   });
+   return AI.defensiveFirstTouchSlide(defender,carrier,200);
+  };
+  assert.equal(decide(100),true,'an elite defender can turn into the exposed first touch');
+  assert.equal(decide(50),false,'average Agility cannot manufacture enough closing speed');
+  assert.equal(decide(1),false,'low Agility keeps the conservative poke');
+  assert.equal(decide(undefined),false,'missing Agility uses the neutral profile');
+  assert.equal(decide(NaN),false,'invalid Agility uses the neutral profile');
+  assert.equal(decide(100,'neutral'),false,'neutral input cannot claim a turn-in');
+  assert.equal(decide(100,'away'),false,'live away-steering remains authoritative');
+  assert.equal(decide(100,'invalid'),false,'invalid input falls back to actual momentum');
+  assert.equal(decide(100,'toward',160),false,'a carrier accelerating away defeats the projected slide');
+  assert.equal(decide(100,'toward',0,120),false,'a turn beyond the 120 ms reach remains a poke');
+  const straightDefender=player(defendingTeam,1000,700,{
+   moveVX:dir*220,moveVY:0,dx:0,dy:0,face:dir,src:{agility:50}
+  });
+  const straightCarrier=player(1-defendingTeam,1000+dir*80,700,{
+   moveVX:0,moveVY:0,firstTouchControlTimer:.16,firstTouchPressure:.8
+  });
+  assert.equal(AI.defensiveFirstTouchSlide(straightDefender,straightCarrier,200),true,
+   'the existing straight closing run-up keeps its neutral-input behavior');
+ }
+});

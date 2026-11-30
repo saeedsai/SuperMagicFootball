@@ -6,24 +6,22 @@ Updated: 2026-11-30
 Deliver player-facing football gameplay, counterplay, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 teams / 2,676 players and ordering/ratios, six formations, four actions, compatible saves and offline play.
 
 ## Current checkpoint
-- Candidate 0.12.81.471 — AI-KEEPER-AUTO-RELEASE-THREAT-ALIGNMENT-01.
-- CPU keeper auto-distribution now uses the same turn-aware 180 ms immediate-release envelope as actual short/long outlet selection. Nearby downed, shot-recovering and retreating markers no longer force an early release; active closing threats and the 1.35-second maximum hold still trigger distribution.
-- .470 regression harness repair: isolated keeper_roll_slide_receiver.test.cjs now injects the production receiver-readiness helper required by extracted rollKeeper; no gameplay check was weakened.
-- Added mirrored actual-GameEngine Node and desktop/simulated-touch browser cases for downed, shot-down, retreating, closing and maximum-hold scenarios.
-- First .471 Node run: the two new CPU auto-release tests passed; two stale contracts failed (policy lacked the literal About-only label; keeper-roll source test still expected the old inline filter). Both contracts were updated to match the current release and shared readiness helper without weakening production checks.
-- .470 Modular QA #46384267093 and Census #46384267098 failed Node preflight only because the isolated slide-receiver test omitted the helper dependency. The same issue caused the unrelated Concept Hero QA job to fail; no concept-hero work was performed.
-- Previous dev: af401f1c57bd3f23200b4b3df53d73f81c1f290d. Main: d2e993472304110243ddaf39b751cb444bcbd627 (.463).
+- Candidate 0.12.81.472 — AI-FIRST-TOUCH-AGILITY-TACKLE-01.
+- CPU defenders now project the existing 120 ms Agility-limited turn into the pressured first-touch SHOOT-slide decision. A high-Agility defender steering into the exposed carrier can commit the existing grounded slide when projected relative closure is sufficient. Average/low-Agility, neutral, away-steering, invalid and retreating cases keep the conservative PASS-poke/containment response.
+- Added mirrored Node helper tests and actual-GameEngine desktop/simulated-touch `driveAI` browser coverage. No new action, save field, cooldown, roster or physics change.
+- Repaired two .471 Full Regression Census browser-fixture errors: pass-cover geometry now starts 55 units behind the actual projected hint; the selected-human Lightning caster now has the complete six-stat verified FW profile required by the existing tier gate.
+- .471 Modular QA #46411557182 passed 3,177/3,177 Node tests. Full Regression Census #46411557005 failed only the two browser fixtures above; .471 is not certified or promoted.
 
 ## Next smallest action
-Inspect exact-head .471 Modular QA and Full Regression Census. Fix any confirmed failure, verify all four Node and four Chromium shards, then continue with the next unfinished player-facing gameplay item. Promote only a green exact head through the existing QA-gated main pipeline; independently verify main Census, Pages deployment and hosted bytes.
+Inspect exact-head .472 Modular QA and Full Regression Census. Verify all four Node and four Chromium shards, especially first-touch turn-in versus neutral/away fallback and the repaired pass-cover/Lightning fixtures. Fix confirmed failures without weakening acceptance criteria; then continue the next unblocked gameplay or existing-player graphics item.
 
 ## Ownership and exclusions
-Work directly on existing dev; no new branch, force-push, history rewrite, review/security/CI bypass or manual main promotion. Edit only permitted shared files and this agent's checkpoint. No unapproved concept heroes, copied graphics, roster/stat edits, save-schema changes or fifth action. No routine LAN/P2P work absent confirmed regression. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no physical-device or authenticated online-hosting claim.
+Work directly on existing dev; no new branch, force-push, history rewrite, review/security/CI bypass or manual main promotion. Edit only permitted shared files and this agent's checkpoint. Preserve 223 teams, 2,676 players, six formations, exactly four actions, saves, offline/PWA and ten Career/Cup slots. No unapproved concept heroes, copied graphics, roster/stat edits or schema changes. No routine LAN/P2P work absent confirmed regression. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no physical-device or authenticated online-hosting claim.
 
 ## Evidence
-- Main .463 Census #46338171839 and Pages deployment #46338163360 previously passed; hosted smoke verified production bytes. No .471 deployment is claimed.
-- GitHub REST reports dev.protected=false and main.protected=false; #87 remains open. Issues #86 and #48 remain open.
-- .471 exact-head CI results pending.
+- Exact pre-edit dev head: `303388699962d6de0ceca885953791b4134713d0`. The .472 commit SHA is recorded in Git history and exact-head Actions after integration.
+- Main release remains the previously deployed version; .472 is dev-only until green exact-head gates, QA-gated promotion and independent Pages/hosted-byte verification.
+- GitHub REST branch-protection state remains unverified as enabled; #87 is open. #86 and #48 remain open.
 
 ## Cleanup
 Keep this checkpoint below 4 KiB and update only this agent's file.
