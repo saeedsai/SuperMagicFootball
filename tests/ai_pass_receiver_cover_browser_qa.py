@@ -394,7 +394,7 @@ with sync_playwright() as pw:
      const coverPoint=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;
      if(!coverPoint)throw new Error('live engine did not provide the baseline receiver-cover point');
      Object.assign(primary,{x:coverPoint.x-dir*55,y:coverPoint.y,moveVX:dir*100,moveVY:0,
-      dx:turnAway?0:dir,dy:turnAway?1:0,aiTimer:0,aiTarget:null});
+      dx:dir,dy:0,aiTimer:0,aiTarget:null});
      support.aiTarget=null;support.aiTimer=0;
      g.driveAI(support,.016);
      const supportTarget=support.aiTarget?{x:support.aiTarget.x,y:support.aiTarget.y}:null;

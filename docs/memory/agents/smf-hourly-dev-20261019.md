@@ -6,21 +6,21 @@ Updated: 2026-11-30
 Deliver player-facing football gameplay, counterplay, existing-player graphics, goalkeeper, Player Studio and Career/Cup improvements. Preserve 223 teams / 2,676 players and ordering/ratios, six formations, four actions, compatible saves and offline play.
 
 ## Current checkpoint
-- Candidate 0.12.81.475 — AI-THIRD-MAN-FIRST-TOUCH-READINESS-01.
-- The complementary third-man support-run selector now excludes teammates with active or invalid firstTouchControlTimer. A ready alternative can take the lane; the original player becomes eligible when the timer clears. Settling teammates remain physical occupants in lane-crowding calculations.
-- .474 added first-touch readiness to non-human fallback PASS candidate selection while preserving explicit human PASS. Its exact-head Modular QA and Full Regression Census #46435912220/#46435912325 were launched; latest observed state at checkpoint update: both in progress, Census preflight running. No .474 certification yet.
-- .475 adds a focused mirrored Node regression and actual-GameEngine desktop/simulated-touch browser coverage for settling-only, ready-alternative and timer-clear cases.
+- Candidate 0.12.81.476 — KEEPER-UNAVAILABLE-CROSS-RECEIVER-CLAIM-01.
+- CPU goalkeepers now retain a conservative high/low cross claim when the named receiver is missing or unavailable; existing geometry/reach and all other active arrival challengers remain authoritative.
+- .475 Modular QA #46436397535 passed 3,181/3,181 Node tests. Census #46436397812 passed preflight, preview, all four Node shards and browser shards 1–3; browser shard 0 failed only the pass-cover browser fixture with ReferenceError: turnAway is not defined in an out-of-bounds run(isPass) scenario.
+- .476 repairs that fixture, adds mirrored high/low cross Node coverage and actual-GameEngine desktop/simulated-touch Chromium cases for unavailable/missing receivers and active-challenger fallbacks.
 
 ## Next smallest action
-Inspect .475 Modular QA and exact-head Census. Fix any confirmed first-touch, through-ball, pass-cover or hosted-smoke failures without weakening acceptance criteria. Continue with the next unfinished gameplay or goalkeeper increment after the exact-head gate is green.
+Inspect .476 Modular QA and exact-head Census. Fix any confirmed failure without weakening the keeper's existing reach or arrival-race acceptance. Promote only after all four Node and four Chromium shards pass on the exact dev SHA; then independently verify main Census, Pages deployment and hosted bytes.
 
 ## Ownership and exclusions
 Work directly on existing dev; no new branch, force-push, history rewrite, review/security/CI bypass or manual main promotion. Edit only permitted shared files and this agent's checkpoint. Preserve 223 teams, 2,676 players, six formations, exactly four actions, saves, offline/PWA and ten Career/Cup slots. No unapproved concept heroes, copied graphics, roster/stat edits or schema changes. No routine LAN/P2P work absent confirmed regression. Keep #87 main protection, #86 Render drift and #48 physical two-phone acceptance open; no physical-device or authenticated online-hosting claim.
 
 ## Evidence
-- Pre-edit dev SHA: `0b8f3c3f27105ab104866db98b32bc591825ef35`; main SHA observed: `d2e993472304110243ddaf39b751cb444bcbd627`.
-- Candidate .475 is dev-only until exact-head Modular QA, all four Node/four Chromium Census shards, QA-gated promotion and independent Pages/hosted-byte verification pass.
-- GitHub REST reports `dev.protected=false` and `main.protected=false`; #87 remains open. #86 and #48 remain open.
+- Pre-edit dev SHA: `4ddd06df1881907850e8fea37e65d7ec21acfd50`; main SHA observed: `d2e993472304110243ddaf39b751cb444bcbd627`.
+- .476 is dev-only until exact-head Modular QA, all four Node/four Chromium Census shards, QA-gated promotion and independent Pages/hosted-byte verification pass.
+- Main branch protection API read returned 403; #87 remains open and no protection claim is made. #86 and #48 remain open.
 
 ## Cleanup
 Keep this checkpoint below 4 KiB and update only this agent's file.

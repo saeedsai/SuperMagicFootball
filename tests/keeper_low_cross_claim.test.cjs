@@ -60,9 +60,26 @@ test('low-cross claim yields to an earlier active outfielder but ignores unavail
   {down:true,stun:1,action:'shotDown'});
  const point=AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[...f.players,unavailable],f.bounds);
  assert.ok(point,'a down/recovering opponent must not falsely win the arrival race');
- f.receiver.down=true;f.receiver.stun=1;
- assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,f.ball,f.players,f.bounds),null,
-  'an unavailable named receiver cannot be treated as an active cross runner');
+});
+test('keeper uses conservative low-cross claim when the intended receiver is unavailable or missing',async()=>{
+ const {AI,ENGINE}=await loadModules();
+ for(const team of [0,1]){
+  const f=fixture(ENGINE,team);
+  for(const patch of [{down:true,stun:1,action:'shotDown'},{stun:.2},{action:'hurt',actionTimer:.2},
+   {slideTimer:.2},{shotImpactKnockdownPending:.2},{shotImpactKnockdownTimer:.2},
+   {shotImpactRiseTimer:.2},{z:28}]){
+   const receiver={...f.receiver,...patch};
+   const point=AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,receiver],f.bounds);
+   assert.ok(point,JSON.stringify({team,patch,point}));
+   assert.ok(Math.abs(point.x-f.target.x)<1&&Math.abs(point.y-f.target.y)<1);
+  }
+  const missing=AI.keeperLowCrossClaimTarget(f.keeper,{...f.ball,passTarget:'missing-receiver'},[f.keeper],f.bounds);
+  assert.ok(missing,'a missing receiver must use the unassigned-cross envelope');
+  const unavailable={...f.receiver,down:true,stun:1,action:'shotDown'};
+  const liveChallenger=player('live-alternate-'+team,1-team,f.target.x,f.target.y);
+  assert.equal(AI.keeperLowCrossClaimTarget(f.keeper,f.ball,[f.keeper,unavailable,liveChallenger],f.bounds),null,
+   'another active attacker still wins the arrival race');
+ }
 });
 test('low-cross claim follows a live Agility turn into the goal-side arrival lane',async()=>{
  const {AI,ENGINE}=await loadModules();

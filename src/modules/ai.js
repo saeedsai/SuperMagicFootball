@@ -3392,8 +3392,7 @@ function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
  const world=GAME_ASSETS.mechanics.world;
  const goalTop=Number(world?.goalTop),goalBottom=Number(world?.goalBottom);
  if(!Number.isFinite(goalTop)||!Number.isFinite(goalBottom)||goalTop>=goalBottom)return null;
- const targeted=ball.passTarget!=null;
- const receiver=targeted?players.find(q=>q?.t===1-keeper.t&&q.src?.id===ball.passTarget):null;
+ const requestedReceiver=ball.passTarget!=null?players.find(q=>q?.t===1-keeper.t&&q.src?.id===ball.passTarget):null;
  const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
  const activeOutfielder=q=>q&&!q.keeper&&!q.down&&Number(q.stun||0)<=0&&
   timerClear(q.shotImpactKnockdownPending)&&
@@ -3404,7 +3403,10 @@ function keeperHighCrossClaimTarget(keeper,ball,players,bounds){
   !['shotDown','shotGetUp'].includes(q.action)&&
   !((q.action==='slide'||q.action==='hurt')&&(Number(q.actionTimer)||0)>0)&&
   Number.isFinite(q.x)&&Number.isFinite(q.y);
- if(targeted&&!activeOutfielder(receiver))return null;
+ // An unavailable or missing target cannot win the arrival race. Keep the
+ // conservative unassigned-cross envelope and still test every active rival.
+ const receiver=activeOutfielder(requestedReceiver)?requestedReceiver:null;
+ const targeted=!!receiver;
  const flight=(ball.vz+Math.sqrt(ball.vz*ball.vz+1000*ball.z))/500;
  if(!Number.isFinite(flight)||flight<.12||flight>.86||
   (ball.canCollect!=null&&(!Number.isFinite(Number(ball.canCollect))||Number(ball.canCollect)>flight+.08)))return null;
@@ -3533,8 +3535,7 @@ function keeperLowCrossClaimTarget(keeper,ball,players,bounds){
  const world=GAME_ASSETS.mechanics.world;
  const goalTop=Number(world?.goalTop),goalBottom=Number(world?.goalBottom);
  if(!Number.isFinite(goalTop)||!Number.isFinite(goalBottom)||goalTop>=goalBottom)return null;
- const targeted=ball.passTarget!=null;
- const receiver=targeted?players.find(q=>q?.t===1-keeper.t&&q.src?.id===ball.passTarget):null;
+ const requestedReceiver=ball.passTarget!=null?players.find(q=>q?.t===1-keeper.t&&q.src?.id===ball.passTarget):null;
  const timerClear=value=>value==null||(Number.isFinite(Number(value))&&Number(value)<=0);
  const activeOutfielder=q=>q&&!q.keeper&&!q.down&&timerClear(q.stun)&&
   timerClear(q.slideTimer)&&timerClear(q.shotImpactKnockdownPending)&&
@@ -3543,7 +3544,10 @@ function keeperLowCrossClaimTarget(keeper,ball,players,bounds){
   !['shotDown','shotGetUp'].includes(q.action)&&
   !((q.action==='slide'||q.action==='hurt')&&(Number(q.actionTimer)||0)>0)&&
   Number.isFinite(q.x)&&Number.isFinite(q.y);
- if(targeted&&!activeOutfielder(receiver))return null;
+ // If the named receiver is unavailable, use the bounded unassigned-cross
+ // read; other active attackers still retain their normal arrival priority.
+ const receiver=activeOutfielder(requestedReceiver)?requestedReceiver:null;
+ const targeted=!!receiver;
  const dir=keeper.t===0?1:-1,ownGoalX=dir===1?xMin:xMax;
  const depth=(ball.x-ownGoalX)*dir,towardSpeed=-(ball.vx*dir);
  const maxDepth=targeted?300:230;

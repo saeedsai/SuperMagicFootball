@@ -59,11 +59,19 @@ test('keeper yields to a clearly closer active receiver or teammate but ignores 
  assert.ok(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[...f.players,unavailable],f.bounds),
   'a downed opponent must not block the keeper claim');
  for(const patch of [{down:true},{stun:.2},{z:28},{action:'slide',actionTimer:.2},
-  {action:'hurt',actionTimer:.2},{slideTimer:.2}]){
+  {action:'hurt',actionTimer:.2},{slideTimer:.2},{shotImpactKnockdownPending:.2},
+  {shotImpactKnockdownTimer:.2},{shotImpactRiseTimer:.2}]){
   const receiver={...f.receiver,...patch};
-  assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,receiver],f.bounds),null,
-   'must reject unavailable intended receiver '+Object.keys(patch).join(','));
+  const point=AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,receiver],f.bounds);
+  assert.ok(point,'unavailable intended receiver must fall back to the conservative unassigned-cross read: '+Object.keys(patch).join(','));
+  assert.ok(Math.abs(point.x-f.target.x)<2&&Math.abs(point.y-f.target.y)<2);
  }
+ const missing=AI.keeperHighCrossClaimTarget(f.keeper,{...f.ball,passTarget:'missing-receiver'},[f.keeper],f.bounds);
+ assert.ok(missing,'a missing target ID must not disable a safe unassigned-cross claim');
+ const unavailable={...f.receiver,down:true,stun:1,action:'shotDown'};
+ const liveChallenger=player('live-alternate-challenger',1,f.target.x,f.target.y);
+ assert.equal(AI.keeperHighCrossClaimTarget(f.keeper,f.ball,[f.keeper,unavailable,liveChallenger],f.bounds),null,
+  'a different active attacker still wins the landing race');
 });
 
 test('keeper ignores outfielders in shot-impact knockdown and get-up recovery when judging high-cross arrival',async()=>{
