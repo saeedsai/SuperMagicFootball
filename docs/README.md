@@ -1,5 +1,7 @@
 # SuperMagicFootball documentation
 
+**Owner direction (4 December 2026): development paused; maintenance only.** See [repository organization and cleanup](history/REPOSITORY_CLEANUP_20261204.md) for active folder boundaries and archived temporary logs.
+
 Use [MASTER_BACKLOG.md](MASTER_BACKLOG.md) as the single current plan and status ledger. Older plan documents and dated QA reports are retained for provenance; they are not parallel status authorities.
 
 ## Read for current work

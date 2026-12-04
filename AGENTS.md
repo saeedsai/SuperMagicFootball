@@ -1,5 +1,9 @@
 # SuperMagicFootball working instructions
 
+## Owner steering — 4 December 2026 (supersedes prior development instructions)
+
+**Development is stopped.** The hourly SuperMagicFootball task is paused. Only explicitly requested repository organization, removal of verified temporary/unneeded files, and behavior-preserving cleanup are authorized. Do not implement new features, advance the product backlog, tune gameplay, generate new assets, promote/deploy releases, or restart automation without fresh owner authorization. Retain active source, tests, saves, authored assets, release gates and historical evidence unless a dependency check establishes safe cleanup. See [repository organization and cleanup](docs/history/REPOSITORY_CLEANUP_20261204.md). The earlier development mission and checkpoints below are historical context, not permission to resume.
+
 ## Mission and current source
 
 Finish the current product backlog in `docs/MASTER_BACKLOG.md` through small, independently reviewable increments. Keep working through the ordered backlog until it is complete or the user changes direction. The active game source is the existing `dev` branch; use the current `origin/dev` head before editing. Do not create branches, force-push, bypass review/CI, or develop on `main`.

@@ -10,3 +10,12 @@ test-results/
 node_modules/
 .coverage
 .DS_Store
+
+# Local candidate logs and editor/tool scratch output
+/docs/.candidate_*.log
+*.tmp
+*.swp
+*.swo
+Thumbs.db
+.mypy_cache/
+.ruff_cache/

@@ -1,6 +1,9 @@
 # Shared project memory — SuperMagicFootball
 **Updated:** 2026-10-31
 
+## Current owner direction (2026-12-04)
+- Feature development and the hourly task are paused. Only explicitly requested organization and behavior-preserving cleanup are authorized. Do not resume development, deployment or automation without new owner approval. See [cleanup guide](../history/REPOSITORY_CLEANUP_20261204.md).
+
 ## Stable project facts
 - Browser-playable modular game in `index.html`, `src/`, `data/`, and `style.css`. See [root README](../../README.md).
 - Preserve 223 team and 2,676 player identities/order, 2 GK / 3 DF / 4 MF / 3 FW squads, six formations, four match actions, save compatibility and offline play.
